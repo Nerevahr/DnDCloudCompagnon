@@ -7,8 +7,7 @@
   "dependencies": {
     "@aws-sdk/client-dynamodb": "^3.0.0",
     "@aws-sdk/lib-dynamodb": "^3.0.0",
-    "@dndcloud/core": "file:./_core",
-    "aws-jwt-verify": "^5.0.0"
+    "@dndcloud/core": "file:./_core"
   },
   "scripts": {
     "test": "mocha",

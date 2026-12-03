@@ -84,6 +84,8 @@ export function useCampaignsApi() {
     remove: (id: string) => $fetch(`${base}/${id}`, { ...options, method: 'DELETE' }),
     renewInvite: (id: string) => $fetch<Campaign>(`${base}/${id}/invite`, { ...options, method: 'POST' }),
     join: (inviteCode: string) => $fetch<Campaign>(`${base}/join`, { ...options, method: 'POST', body: { InviteCode: inviteCode } }),
+    // Ticket à usage unique pour ouvrir le WebSocket de la partie (voir useCampaignSocket)
+    realtimeTicket: (id: string) => $fetch<{ Ticket: string }>(`${base}/${id}/realtime-ticket`, { ...options, method: 'POST' }),
     combatsUrl: (id: string) => `${base}/${id}/combats`,
     createCombat: (id: string, body: CombatDefinition) =>
       $fetch<{ Combat: Combat }>(`${base}/${id}/combats`, { ...options, method: 'POST', body }),

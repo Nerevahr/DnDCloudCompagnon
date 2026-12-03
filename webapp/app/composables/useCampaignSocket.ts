@@ -15,7 +15,7 @@ const MAX_RETRY_MS = 30_000
 // pour resynchroniser la page sur ce qui a pu être manqué.
 export function useCampaignSocket(campaignId: string, onMessage: (message: RealtimeMessage) => void) {
   const wsBase = useRuntimeConfig().public.wsBase
-  const { getAccessToken } = useAuth()
+  const campaignsApi = useCampaignsApi()
 
   const connected = ref(false)
   const present = ref<string[]>([])
@@ -28,11 +28,18 @@ export function useCampaignSocket(campaignId: string, onMessage: (message: Realt
   let hasConnected = false
 
   async function open() {
-    // Le jeton est relu à chaque tentative : il a pu être rafraîchi depuis la coupure
-    const token = await getAccessToken()
-    if (stopped || !token) return
+    // Un navigateur ne peut pas authentifier un WebSocket par header, et le jeton Cognito ne doit pas figurer dans
+    // l'URL : on obtient d'abord (REST authentifié) un ticket à usage unique valable quelques secondes, à chaque tentative
+    let ticket: string
+    try {
+      ticket = (await campaignsApi.realtimeTicket(campaignId)).Ticket
+    } catch {
+      if (!stopped) scheduleRetry()
+      return
+    }
+    if (stopped) return
 
-    const ws = new WebSocket(`${wsBase}?campaignId=${encodeURIComponent(campaignId)}&token=${encodeURIComponent(token)}`)
+    const ws = new WebSocket(`${wsBase}?campaignId=${encodeURIComponent(campaignId)}&ticket=${encodeURIComponent(ticket)}`)
     socket = ws
 
     ws.onopen = () => {
@@ -55,10 +62,13 @@ export function useCampaignSocket(campaignId: string, onMessage: (message: Realt
     ws.onclose = () => {
       connected.value = false
       clearInterval(pingTimer)
-      if (stopped) return
-      retryTimer = setTimeout(open, retryDelay)
-      retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
+      if (!stopped) scheduleRetry()
     }
+  }
+
+  function scheduleRetry() {
+    retryTimer = setTimeout(open, retryDelay)
+    retryDelay = Math.min(retryDelay * 2, MAX_RETRY_MS)
   }
 
   onMounted(() => {

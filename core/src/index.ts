@@ -15,7 +15,10 @@ export type { CharacterClass } from "./characterClasses";
 export { normalizeForComparison } from "./normalize";
 export { getUserId } from "./userId";
 export {
+    TICKET_TTL_SECONDS,
     connectionKey,
+    consumeTicket,
+    issueTicket,
     connectionLookupKey,
     listConnections,
     notifyCampaign,

@@ -386,6 +386,30 @@ describe('Campaigns API', function () {
         });
     });
 
+    describe('POST /campaigns/{id}/realtime-ticket', () => {
+        it('issues a short-lived single-use ticket to a member', async () => {
+            mockMembership('PLAYER');
+            ddbMock.on(PutCommand).resolves({});
+
+            const result = await lambdaHandler(buildEvent('POST', { id: 'c1', suffix: '/realtime-ticket' }));
+            const body = parse(result);
+
+            expect(result.statusCode).to.equal(200);
+            expect(body.Ticket).to.be.a('string').with.length.above(30);
+            expect(body.ExpiresIn).to.equal(30);
+            const item = ddbMock.commandCalls(PutCommand)[0].args[0].input.Item!;
+            expect(item).to.include({ PK: `TICKET#${body.Ticket}`, SK: 'TICKET', UserId: USER, CampaignId: 'c1' });
+            expect(item.ExpiresAt).to.be.a('number');
+        });
+
+        it('hides the campaign from a non-member', async () => {
+            mockMembership(null);
+
+            expect((await lambdaHandler(buildEvent('POST', { id: 'c1', suffix: '/realtime-ticket' }))).statusCode).to.equal(404);
+            expect(ddbMock.commandCalls(PutCommand)).to.have.length(0);
+        });
+    });
+
     it('answers 405 to an unsupported method', async () => {
         expect((await lambdaHandler(buildEvent('PUT', { id: 'c1' }))).statusCode).to.equal(405);
     });

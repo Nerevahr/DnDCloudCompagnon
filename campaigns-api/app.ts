@@ -10,7 +10,9 @@ import {
     notFoundResponse,
     errorResponse,
     getUserId,
-    notifyCampaign
+    issueTicket,
+    notifyCampaign,
+    TICKET_TTL_SECONDS
 } from "@dndcloud/core";
 import {
     GM,
@@ -74,6 +76,8 @@ export const lambdaHandler = async (event: Event): Promise<Result> => {
         }
     } else if (path.endsWith("/character")) {
         if (method === "PUT") return chooseCharacter(event, userId, campaignId);
+    } else if (path.endsWith("/realtime-ticket")) {
+        if (method === "POST") return realtimeTicket(userId, campaignId);
     } else if (path.endsWith("/invite")) {
         if (method === "POST") return renewInvite(event, userId, campaignId);
     } else {
@@ -227,6 +231,19 @@ const renewInvite = async (event: Event, userId: string, campaignId: string): Pr
     } catch (error) {
         console.error("Erreur lors de l'écriture dans DynamoDB:", error);
         return errorResponse("Impossible de renouveler l'invitation", error as Error);
+    }
+};
+
+// Ticket de connexion au WebSocket de la partie : opaque, à usage unique, valable quelques secondes. Il remplace le
+// jeton Cognito dans l'URL du WebSocket (voir realtime-api) ; seuls les membres de la campagne en obtiennent un.
+const realtimeTicket = async (userId: string, campaignId: string): Promise<Result> => {
+    try {
+        if (!await load(campaignId, userId)) return notFound(campaignId);
+
+        return successResponse({ Ticket: await issueTicket(userId, campaignId), ExpiresIn: TICKET_TTL_SECONDS });
+    } catch (error) {
+        console.error("Erreur lors de l'écriture dans DynamoDB:", error);
+        return errorResponse("Impossible d'obtenir un ticket de connexion", error as Error);
     }
 };
 

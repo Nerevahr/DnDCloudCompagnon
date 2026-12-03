@@ -5,7 +5,6 @@ import { DeleteCommand, GetCommand, QueryCommand, TransactWriteCommand } from '@
 import { ApiGatewayManagementApiClient, PostToConnectionCommand } from '@aws-sdk/client-apigatewaymanagementapi';
 import { expect } from 'chai';
 import { lambdaHandler } from '../../app';
-import { auth } from '../../lib/auth';
 import { docClient } from '@dndcloud/core';
 
 const ddbMock = mockClient(docClient);
@@ -23,47 +22,72 @@ const posted = () => wsMock.commandCalls(PostToConnectionCommand).map((call) => 
 }));
 
 describe('Realtime API', function () {
-    const verify = auth.verify;
-
     beforeEach(() => {
         ddbMock.reset();
         wsMock.reset();
         process.env.WEBSOCKET_ENDPOINT = 'https://ws.example.com/prod';
-        auth.verify = async (token) => (token === 'good' ? 'user-1' : undefined);
     });
     afterEach(() => {
-        auth.verify = verify;
         delete process.env.WEBSOCKET_ENDPOINT;
     });
 
     describe('$connect', () => {
-        it('rejects a connection without campaign or token', async () => {
+        // Le ticket est consommé par un DeleteCommand conditionnel (atomique) : inconnu, expiré ou déjà utilisé => échec de la condition
+        const ticket = (campaignId = 'c1') => ddbMock.on(DeleteCommand, { Key: { PK: 'TICKET#good', SK: 'TICKET' } }).resolves({ Attributes: { UserId: 'user-1', CampaignId: campaignId } });
+        const unusable = () => ddbMock.on(DeleteCommand).rejects(Object.assign(new Error('condition'), { name: 'ConditionalCheckFailedException' }));
+
+        it('rejects a connection without campaign or ticket', async () => {
             expect((await lambdaHandler(event('$connect', { query: { campaignId: 'c1' } }))) as { statusCode: number }).to.have.property('statusCode', 400);
-        });
-
-        it('rejects an invalid token', async () => {
-            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', token: 'bad' } }));
-
-            expect(result).to.have.property('statusCode', 401);
             expect(ddbMock.calls()).to.have.length(0);
         });
 
-        it('rejects a user who is not a member of the campaign', async () => {
+        it('rejects an unknown, expired or already used ticket', async () => {
+            unusable();
+
+            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', ticket: 'bad' } }));
+
+            expect(result).to.have.property('statusCode', 401);
+            expect(ddbMock.commandCalls(TransactWriteCommand)).to.have.length(0);
+        });
+
+        it('consumes the ticket atomically, only if not expired', async () => {
+            ticket();
             ddbMock.on(GetCommand).resolves({ Item: undefined });
 
-            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', token: 'good' } }));
+            await lambdaHandler(event('$connect', { query: { campaignId: 'c1', ticket: 'good' } }));
+
+            const input = ddbMock.commandCalls(DeleteCommand)[0].args[0].input;
+            expect(input.ConditionExpression).to.equal('attribute_exists(PK) AND ExpiresAt > :now');
+            expect(input.ReturnValues).to.equal('ALL_OLD');
+        });
+
+        it('rejects a ticket issued for another campaign', async () => {
+            ticket('c2');
+
+            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', ticket: 'good' } }));
+
+            expect(result).to.have.property('statusCode', 401);
+            expect(ddbMock.commandCalls(GetCommand)).to.have.length(0);
+        });
+
+        it('rejects a user who is not a member of the campaign', async () => {
+            ticket();
+            ddbMock.on(GetCommand).resolves({ Item: undefined });
+
+            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', ticket: 'good' } }));
 
             expect(result).to.have.property('statusCode', 403);
             expect(ddbMock.commandCalls(TransactWriteCommand)).to.have.length(0);
         });
 
         it('registers the connection and tells the other members who is present', async () => {
+            ticket();
             ddbMock.on(GetCommand).resolves({ Item: { Role: 'PLAYER' } });
             ddbMock.on(TransactWriteCommand).resolves({});
             ddbMock.on(QueryCommand).resolves({ Items: [connItem('conn-gm', 'gm-1', 'GM'), connItem('conn-new', 'user-1', 'PLAYER'), connItem('conn-2', 'user-1', 'PLAYER')] });
             wsMock.on(PostToConnectionCommand).resolves({});
 
-            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', token: 'good' } }));
+            const result = await lambdaHandler(event('$connect', { query: { campaignId: 'c1', ticket: 'good' } }));
 
             expect(result).to.have.property('statusCode', 200);
             const items = ddbMock.commandCalls(TransactWriteCommand)[0].args[0].input.TransactItems!.map((i) => i.Put!.Item!);

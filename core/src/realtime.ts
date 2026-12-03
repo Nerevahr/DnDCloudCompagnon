@@ -1,10 +1,12 @@
+import { randomBytes } from "node:crypto";
 import { ApiGatewayManagementApiClient, PostToConnectionCommand } from "@aws-sdk/client-apigatewaymanagementapi";
-import { BatchWriteCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
+import { BatchWriteCommand, DeleteCommand, PutCommand, QueryCommand } from "@aws-sdk/lib-dynamodb";
 import { docClient, tableName } from "./dynamoClient";
 
 // Connexions WebSocket des membres d'une campagne en cours de partie (modèle single-table) :
 //   PK = CAMPAIGN#<id>,       SK = CONN#<connectionId>   UserId, Role, ConnectedAt, ExpiresAt (TTL)
 //   PK = CONN#<connectionId>, SK = CONN                  CampaignId (pour retrouver la campagne à la déconnexion)
+//   PK = TICKET#<ticket>,     SK = TICKET                UserId, CampaignId, ExpiresAt (ticket de connexion, voir issueTicket)
 export const CAMPAIGN_PREFIX = "CAMPAIGN#";
 export const CONNECTION_PREFIX = "CONN#";
 
@@ -20,6 +22,40 @@ export type RealtimeMessage =
     | { type: "presence"; Present: string[] }
     // Un combat a changé (créé, lancé, initiative reçue, ordre modifié, terminé...)
     | { type: "combat" };
+
+const TICKET_PREFIX = "TICKET#";
+// Un navigateur ne peut pas poser de header Authorization sur un WebSocket, et le jeton Cognito ne doit pas figurer
+// dans l'URL (logs, historique, proxys). campaigns-api, après authentification REST, émet donc un ticket opaque à
+// usage unique et très court que le client présente à la place dans l'URL du $connect.
+export const TICKET_TTL_SECONDS = 30;
+const ticketKey = (ticket: string) => ({ PK: `${TICKET_PREFIX}${ticket}`, SK: "TICKET" });
+
+export const issueTicket = async (userId: string, campaignId: string) => {
+    const ticket = randomBytes(32).toString("base64url");
+    await docClient.send(new PutCommand({
+        TableName: tableName,
+        Item: { ...ticketKey(ticket), UserId: userId, CampaignId: campaignId, ExpiresAt: Math.floor(Date.now() / 1000) + TICKET_TTL_SECONDS }
+    }));
+    return ticket;
+};
+
+// Échange atomique : le ticket est supprimé en le lisant (usage unique, même en cas de requêtes concurrentes). Retourne
+// undefined s'il est inconnu, déjà utilisé ou expiré (la purge TTL de DynamoDB est lente : on vérifie l'expiration ici).
+export const consumeTicket = async (ticket: string): Promise<{ userId: string; campaignId: string } | undefined> => {
+    try {
+        const { Attributes } = await docClient.send(new DeleteCommand({
+            TableName: tableName,
+            Key: ticketKey(ticket),
+            ConditionExpression: "attribute_exists(PK) AND ExpiresAt > :now",
+            ExpressionAttributeValues: { ":now": Math.floor(Date.now() / 1000) },
+            ReturnValues: "ALL_OLD"
+        }));
+        return Attributes ? { userId: Attributes.UserId, campaignId: Attributes.CampaignId } : undefined;
+    } catch (error) {
+        if ((error as Error)?.name === "ConditionalCheckFailedException") return undefined;
+        throw error;
+    }
+};
 
 export const connectionKey = (campaignId: string, connectionId: string) => ({ PK: `${CAMPAIGN_PREFIX}${campaignId}`, SK: `${CONNECTION_PREFIX}${connectionId}` });
 export const connectionLookupKey = (connectionId: string) => ({ PK: `${CONNECTION_PREFIX}${connectionId}`, SK: "CONN" });

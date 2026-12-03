@@ -1,10 +1,11 @@
 import type { APIGatewayProxyResultV2, APIGatewayProxyWebsocketEventV2 } from "aws-lambda";
 import { DeleteCommand, GetCommand, TransactWriteCommand } from "@aws-sdk/lib-dynamodb";
-import { connectionKey, connectionLookupKey, docClient, listConnections, notifyCampaign, presentPlayers, sendToConnection, tableName } from "@dndcloud/core";
-import { auth } from "./lib/auth";
+import { connectionKey, connectionLookupKey, consumeTicket, docClient, listConnections, notifyCampaign, presentPlayers, sendToConnection, tableName } from "@dndcloud/core";
 
-// API WebSocket de la partie en cours. Un client se connecte à wss://.../prod?campaignId=<id>&token=<jeton d'accès> :
-// la connexion est refusée si le jeton est invalide ou si l'utilisateur n'est pas membre de la campagne. Il est alors
+// API WebSocket de la partie en cours. Un client se connecte à wss://.../prod?campaignId=<id>&ticket=<ticket> : le
+// ticket est obtenu juste avant (POST /campaigns/{id}/realtime-ticket de campaigns-api, authentifié par Cognito), à usage
+// unique et valable quelques secondes, pour que le jeton d'accès ne figure jamais dans l'URL. La connexion est refusée
+// si le ticket est invalide, expiré, déjà utilisé ou émis pour une autre campagne, ou si l'utilisateur n'est plus membre. Il est alors
 // ajouté aux joueurs présents, et tous les membres connectés en sont informés. Les ordres de jeu (combat lancé...)
 // sont poussés par campaigns-api via notifyCampaign.
 type Event = APIGatewayProxyWebsocketEventV2 & { queryStringParameters?: Record<string, string | undefined> };
@@ -24,13 +25,14 @@ export const lambdaHandler = async (event: Event): Promise<Result> => {
 };
 
 const connect = async (event: Event): Promise<Result> => {
-    const { campaignId, token } = event.queryStringParameters ?? {};
-    if (!campaignId || !token) return { statusCode: 400, body: "campaignId et token sont obligatoires" };
-
-    const userId = await auth.verify(token);
-    if (!userId) return { statusCode: 401, body: "Jeton invalide" };
+    const { campaignId, ticket } = event.queryStringParameters ?? {};
+    if (!campaignId || !ticket) return { statusCode: 400, body: "campaignId et ticket sont obligatoires" };
 
     try {
+        const granted = await consumeTicket(ticket);
+        if (!granted || granted.campaignId !== campaignId) return { statusCode: 401, body: "Ticket invalide" };
+        const { userId } = granted;
+
         const member = (await docClient.send(new GetCommand({
             TableName: tableName,
             Key: { PK: `CAMPAIGN#${campaignId}`, SK: `MEMBER#${userId}` }

@@ -376,6 +376,12 @@ Resources:
             ApiId: !Ref SpellsHttpApi
             Path: /api/v1/campaigns/{id}/character
             Method: put
+        CreateRealtimeTicket:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref SpellsHttpApi
+            Path: /api/v1/campaigns/{id}/realtime-ticket
+            Method: post
         ListCampaignCombats:
           Type: HttpApi
           Properties:
@@ -439,9 +445,10 @@ Resources:
       LogGroupName: !Sub "/aws/lambda/${CampaignsApiFunction}"
       RetentionInDays: 7
 
-  # Temps réel de la partie : un joueur qui "joue" se connecte en WebSocket (wss://<api>.execute-api/prod?campaignId=&token=),
-  # devient présent, et reçoit les notifications du MJ (combat lancé...). Le jeton Cognito est vérifié par la Lambda
-  # elle-même ($connect), les autorizers JWT des API HTTP n'existant pas pour les API WebSocket.
+  # Temps réel de la partie : un joueur qui "joue" se connecte en WebSocket (wss://<api>.execute-api/prod?campaignId=&ticket=),
+  # devient présent, et reçoit les notifications du MJ (combat lancé...). Les autorizers JWT n'existant pas pour les API
+  # WebSocket, et le jeton Cognito ne devant pas figurer dans l'URL, le ticket à usage unique est émis par campaigns-api
+  # (POST /campaigns/{id}/realtime-ticket, authentifié par Cognito) puis échangé par la Lambda dans $connect.
   RealtimeWebSocketApi:
     Type: AWS::ApiGatewayV2::Api
     Properties:
@@ -460,8 +467,6 @@ Resources:
       Environment:
         Variables:
           TABLE_NAME: !Ref SpellsTable
-          USER_POOL_ID: !Ref SpellsUserPool
-          USER_POOL_CLIENT_ID: !Ref SpellsUserPoolClient
           WEBSOCKET_ENDPOINT: !Sub "https://${RealtimeWebSocketApi}.execute-api.${AWS::Region}.amazonaws.com/prod"
       Policies:
         - DynamoDBCrudPolicy:

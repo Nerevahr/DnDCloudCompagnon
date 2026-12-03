@@ -65,6 +65,11 @@ POST {{baseUrl}}/api/v1/campaigns/{{campaignId}}/invite
 Authorization: Bearer {{token}}
 
 ###
+POST {{baseUrl}}/api/v1/campaigns/{{campaignId}}/realtime-ticket
+Authorization: Bearer {{token}}
+
+###
+
 DELETE {{baseUrl}}/api/v1/campaigns/{{campaignId}}
 Authorization: Bearer {{token}}
 
