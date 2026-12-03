@@ -1,3 +1,15 @@
+// Espèces jouables (D&D 2024)
+export const characterSpecies = [
+  'Aasimar', 'Drakéide', 'Elfe', 'Gnome', 'Goliath',
+  'Halfelin', 'Humain', 'Nain', 'Orc', 'Tieffelin'
+] as const
+
+// Classes jouables (D&D 2024), avec les noms reconnus par l'API pour le calcul des PV, jets de sauvegarde et sorts
+export const characterClasses = [
+  'Barbare', 'Barde', 'Clerc', 'Druide', 'Ensorceleur', 'Guerrier',
+  'Magicien', 'Moine', 'Occultiste', 'Paladin', 'Rôdeur', 'Roublard'
+] as const
+
 export const abilities = [
   { key: 'Strength', short: 'FOR', label: 'Force' },
   { key: 'Dexterity', short: 'DEX', label: 'Dextérité' },

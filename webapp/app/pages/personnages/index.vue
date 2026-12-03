@@ -91,17 +91,19 @@
             label="Classe"
             required
           >
-            <UInput
+            <USelect
               v-model="form.Class"
+              :items="[...characterClasses]"
+              placeholder="Choisir une classe"
               class="w-full"
-              maxlength="50"
             />
           </UFormField>
           <UFormField label="Espèce">
-            <UInput
+            <USelect
               v-model="form.Species"
+              :items="[...characterSpecies]"
+              placeholder="Choisir une espèce"
               class="w-full"
-              maxlength="50"
             />
           </UFormField>
           <UFormField label="Niveau">

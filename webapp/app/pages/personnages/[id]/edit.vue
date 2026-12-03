@@ -49,10 +49,11 @@
             label="Classe"
             required
           >
-            <UInput
+            <USelect
               v-model="form.Class"
+              :items="classItems"
+              placeholder="Choisir une classe"
               class="w-full"
-              maxlength="50"
             />
           </UFormField>
           <UFormField label="Sous-classe">
@@ -63,10 +64,11 @@
             />
           </UFormField>
           <UFormField label="Espèce">
-            <UInput
+            <USelect
               v-model="form.Species"
+              :items="speciesItems"
+              placeholder="Choisir une espèce"
               class="w-full"
-              maxlength="50"
             />
           </UFormField>
           <UFormField label="Historique">
@@ -291,6 +293,22 @@ watch(data, (character) => {
     }
   }
 }, { immediate: true })
+
+// Liste des classes ; conserve une classe personnalisée déjà enregistrée sur la fiche
+const classItems = computed(() => {
+  const current = form.value?.Class
+  return current && !(characterClasses as readonly string[]).includes(current)
+    ? [current, ...characterClasses]
+    : [...characterClasses]
+})
+
+// Liste des espèces ; conserve une espèce personnalisée déjà enregistrée sur la fiche
+const speciesItems = computed(() => {
+  const current = form.value?.Species
+  return current && !(characterSpecies as readonly string[]).includes(current)
+    ? [current, ...characterSpecies]
+    : [...characterSpecies]
+})
 
 const { data: spellList, status: spellsStatus } = useSpellList()
 
