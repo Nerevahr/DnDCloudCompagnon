@@ -1,4 +1,4 @@
-import { normalizeForComparison } from "@dndcloud/core";
+import { normalizeForComparison, type CharacterClass } from "@dndcloud/core";
 import { abilityModifier } from "./hitPoints";
 import { proficiencyBonus } from "./proficiency";
 import { ABILITIES, type CharacterData } from "./validation";
@@ -23,10 +23,11 @@ const SAVING_THROW_PROFICIENCIES: Record<string, readonly Ability[]> = {
 
 export type SavingThrows = Record<Ability, { Bonus: number; Proficient: boolean }>;
 
-// Bonus de chaque jet de sauvegarde : modificateur de la caractéristique, + bonus de maîtrise si la classe
-// donne la maîtrise de ce jet. Une classe inconnue (homebrew) n'en maîtrise aucun.
-export const computeSavingThrows = (className: string, abilities: CharacterData["Abilities"], level: number): SavingThrows => {
-    const proficient = SAVING_THROW_PROFICIENCIES[normalizeForComparison(className)] ?? [];
+// Bonus de chaque jet de sauvegarde : modificateur de la caractéristique, + bonus de maîtrise (calculé d'après le
+// niveau d'aventurier) si la classe de départ du personnage, la première de la liste, donne la maîtrise de ce jet
+// (en multiclassage, les autres classes n'en ajoutent pas). Une classe inconnue (homebrew) n'en maîtrise aucun.
+export const computeSavingThrows = (classes: readonly CharacterClass[], abilities: CharacterData["Abilities"], level: number): SavingThrows => {
+    const proficient = SAVING_THROW_PROFICIENCIES[normalizeForComparison(classes[0]?.Name ?? "")] ?? [];
     const bonus = proficiencyBonus(level);
 
     return Object.fromEntries(ABILITIES.map((ability) => {

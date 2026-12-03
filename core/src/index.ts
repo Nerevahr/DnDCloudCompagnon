@@ -10,6 +10,8 @@ export {
     forbiddenResponse
 } from "./httpResponse";
 export { buildBaseUrl, buildSelfLink } from "./links";
+export { adventurerLevel, classesOf, withClasses } from "./characterClasses";
+export type { CharacterClass } from "./characterClasses";
 export { normalizeForComparison } from "./normalize";
 export { getUserId } from "./userId";
 export {

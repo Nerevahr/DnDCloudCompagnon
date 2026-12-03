@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { DeleteCommand, GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { docClient, tableName } from "@dndcloud/core";
+import { docClient, tableName, withClasses } from "@dndcloud/core";
 import type { CharacterData, CharacterPatch } from "./validation";
 
 // Un personnage appartient à un utilisateur Cognito (claim "sub") : PK = USER#<sub>, SK = CHARACTER#<id>.
@@ -11,9 +11,11 @@ const CHARACTER_PREFIX = "CHARACTER#";
 
 const keyOf = (ownerId: string, id: string) => ({ PK: `${USER_PREFIX}${ownerId}`, SK: `${CHARACTER_PREFIX}${id}` });
 
+// Les anciens enregistrements (champs Class / Subclass / Level) sont présentés comme une classe unique ;
+// le niveau d'aventurier `Level` est toujours calculé d'après les classes (voir withClasses)
 const toCharacter = ({ PK, SK, ...character }: Record<string, unknown>) => ({
     id: (SK as string).slice(CHARACTER_PREFIX.length),
-    ...character
+    ...withClasses(character)
 });
 
 const isConditionalCheckFailed = (error: unknown) => (error as Error)?.name === "ConditionalCheckFailedException";
@@ -28,10 +30,13 @@ export const listCharacters = async (ownerId: string) => {
         const data = await docClient.send(new QueryCommand({
             TableName: tableName,
             KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
-            ProjectionExpression: "SK, #pName, #pClass, #pSpecies, #pLevel, #pHitPoints, #pUpdatedAt",
+            ProjectionExpression: "SK, #pName, #pClasses, #pClass, #pSubclass, #pSpecies, #pLevel, #pHitPoints, #pUpdatedAt",
             ExpressionAttributeNames: {
                 "#pName": "Name",
+                "#pClasses": "Classes",
+                // Champs des personnages enregistrés avant le multiclassage
                 "#pClass": "Class",
+                "#pSubclass": "Subclass",
                 "#pSpecies": "Species",
                 "#pLevel": "Level",
                 "#pHitPoints": "HitPoints",
@@ -73,6 +78,7 @@ export const updateCharacter = async (ownerId: string, id: string, patch: Charac
     const names: Record<string, string> = { "#UpdatedAt": "UpdatedAt" };
     const values: Record<string, unknown> = { ":UpdatedAt": new Date().toISOString() };
     const assignments = ["#UpdatedAt = :UpdatedAt"];
+    const removals: string[] = [];
 
     // Les noms de champs viennent de la liste blanche de validatePatch : pas d'injection possible
     const assign = (path: string[], value: unknown) => {
@@ -83,7 +89,14 @@ export const updateCharacter = async (ownerId: string, id: string, patch: Charac
     };
 
     for (const [field, value] of Object.entries(patch)) {
-        if (field === "Abilities" || field === "HitPoints") {
+        if (field === "Classes") {
+            assign([field], value);
+            // Les champs d'avant le multiclassage ne doivent pas survivre à côté de la liste des classes
+            for (const legacy of ["Class", "Subclass", "Level"]) {
+                names[`#${legacy}`] = legacy;
+                removals.push(`#${legacy}`);
+            }
+        } else if (field === "Abilities" || field === "HitPoints") {
             for (const [key, number] of Object.entries(value as Record<string, number>)) {
                 assign([field, key], number);
             }
@@ -96,7 +109,7 @@ export const updateCharacter = async (ownerId: string, id: string, patch: Charac
         const data = await docClient.send(new UpdateCommand({
             TableName: tableName,
             Key: keyOf(ownerId, id),
-            UpdateExpression: `SET ${assignments.join(", ")}`,
+            UpdateExpression: `SET ${assignments.join(", ")}${removals.length > 0 ? ` REMOVE ${removals.join(", ")}` : ""}`,
             ConditionExpression: "attribute_exists(PK)",
             ExpressionAttributeNames: names,
             ExpressionAttributeValues: values,

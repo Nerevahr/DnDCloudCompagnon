@@ -26,6 +26,8 @@
     "seed:all": "npm run seed:feats && npm run seed:items && npm run seed:spells",
     "seed:local": "DYNAMODB_ENDPOINT=http://localhost:8000 npm run create-table && DYNAMODB_ENDPOINT=http://localhost:8000 npm run seed:all",
     "seed:remote": "DYNAMODB_ENDPOINT= npm run seed:all",
+    "migrate:classes": "tsx scripts/migrate-character-classes.ts",
+    "migrate:classes:remote": "DYNAMODB_ENDPOINT= tsx scripts/migrate-character-classes.ts",
     "deploy:web": "scripts/deploy-webapp.sh",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"

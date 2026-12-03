@@ -10,6 +10,25 @@ export const characterClasses = [
   'Magicien', 'Moine', 'Occultiste', 'Paladin', 'Rôdeur', 'Roublard'
 ] as const
 
+// Niveau d'aventurier maximal (somme des niveaux de toutes les classes)
+export const maxAdventurerLevel = 20
+
+// Une classe du personnage : elle porte son propre niveau et sa sous-classe
+export interface CharacterClass {
+  Name: string
+  Subclass: string
+  Level: number
+}
+
+// Niveau d'aventurier : somme des niveaux de toutes les classes
+export const adventurerLevel = (classes: readonly CharacterClass[]) => classes.reduce((total, { Level }) => total + (Level || 0), 0)
+
+// Classes avec leur niveau, ex: « Magicien 3 / Guerrier 2 » (la sous-classe suit le nom si demandée)
+export const classesLabel = (classes: readonly CharacterClass[] | undefined, withSubclass = false) =>
+  (classes ?? [])
+    .map(({ Name, Subclass, Level }) => `${Name}${withSubclass && Subclass ? ` (${Subclass})` : ''} ${Level}`)
+    .join(' / ')
+
 export const abilities = [
   { key: 'Strength', short: 'FOR', label: 'Force' },
   { key: 'Dexterity', short: 'DEX', label: 'Dextérité' },
@@ -54,21 +73,22 @@ export interface SkillStat {
 export interface CharacterSummary {
   id: string
   Name: string
-  Class: string
+  // Classes du personnage, chacune avec son niveau ; la première est la classe de départ
+  Classes: CharacterClass[]
   Species?: string
+  // Niveau d'aventurier : somme des niveaux des classes (calculé par l'API)
   Level: number
   HitPoints: { Current: number, Max: number, Temporary: number }
 }
 
 export interface Character extends CharacterSummary {
-  Subclass: string
   Background: string
   ArmorClass: number
   Abilities: Record<typeof abilities[number]['key'], number>
   Notes: string
   // Pièces d'or, avec 2 décimales (absent sur les personnages créés avant l'ajout du champ)
   Gold?: number
-  // Calculé par l'API d'après le niveau (non stocké)
+  // Calculé par l'API d'après le niveau d'aventurier (non stocké)
   ProficiencyBonus?: number
   // Calculé par l'API ; absent si la classe n'incante pas
   Spellcasting?: {
@@ -78,13 +98,15 @@ export interface Character extends CharacterSummary {
     AttackBonus: number
     // Nombre total d'emplacements par niveau de sort (ex: { 1: 4, 2: 2 }), calculé par l'API
     SpellSlots: Record<string, number>
+    // Présent seulement si plusieurs classes incantent : leurs statistiques respectives
+    ByClass?: { Class: string, Ability: typeof abilities[number]['key'], Modifier: number, SaveDC: number, AttackBonus: number }[]
   }
   // Emplacements dépensés par niveau de sort (ex: { 1: 2 })
   SpellSlotsUsed?: Record<string, number>
   // Compétences maîtrisées / avec expertise (clés de skillLabels)
   SkillProficiencies?: string[]
   SkillExpertise?: string[]
-  // Calculé par l'API d'après la classe : bonus de chaque jet de sauvegarde et maîtrise ou non
+  // Calculé par l'API d'après la classe de départ : bonus de chaque jet de sauvegarde et maîtrise ou non
   SavingThrows?: Record<typeof abilities[number]['key'], { Bonus: number, Proficient: boolean }>
   // Calculées par l'API : bonus de chaque compétence
   Skills?: SkillStat[]

@@ -1,4 +1,4 @@
-import { normalizeForComparison } from "@dndcloud/core";
+import { normalizeForComparison, type CharacterClass } from "@dndcloud/core";
 
 // Dé de vie par classe (règles D&D 2024). Clés normalisées : sans accent, en minuscules.
 const HIT_DIE_BY_CLASS: Record<string, number> = {
@@ -20,19 +20,24 @@ export const hitDieOf = (className: string): number | undefined => HIT_DIE_BY_CL
 
 export const abilityModifier = (score: number): number => Math.floor((score - 10) / 2);
 
-// PV max d'un personnage : au niveau 1, le dé de vie au maximum + modificateur de Constitution ;
-// à chaque niveau suivant, la valeur fixe du dé (moitié du dé + 1, soit la moyenne arrondie au supérieur)
-// + modificateur de Constitution. Un niveau rapporte toujours au moins 1 PV.
-// Retourne undefined si la classe est inconnue (classe libre / homebrew) : les PV ne peuvent alors pas être calculés.
-export const computeMaxHitPoints = (className: string, level: number, constitution: number): number | undefined => {
-    const hitDie = hitDieOf(className);
-    if (hitDie === undefined) {
-        return undefined;
+// PV max d'un personnage : au niveau 1 de sa première classe, le dé de vie au maximum + modificateur de
+// Constitution ; à chaque autre niveau (de n'importe quelle classe), la valeur fixe du dé de la classe
+// (moitié du dé + 1, soit la moyenne arrondie au supérieur) + modificateur de Constitution.
+// Un niveau rapporte toujours au moins 1 PV.
+// Retourne undefined si une classe est inconnue (classe libre / homebrew) : les PV ne peuvent alors pas être calculés.
+export const computeMaxHitPoints = (classes: readonly CharacterClass[], constitution: number): number | undefined => {
+    const modifier = abilityModifier(constitution);
+    let total = 0;
+
+    for (const [index, { Name, Level }] of classes.entries()) {
+        const hitDie = hitDieOf(Name);
+        if (hitDie === undefined) {
+            return undefined;
+        }
+
+        const average = Math.max(1, hitDie / 2 + 1 + modifier);
+        total += index === 0 ? Math.max(1, hitDie + modifier) + (Level - 1) * average : Level * average;
     }
 
-    const modifier = abilityModifier(constitution);
-    const firstLevel = Math.max(1, hitDie + modifier);
-    const otherLevel = Math.max(1, hitDie / 2 + 1 + modifier);
-
-    return firstLevel + (level - 1) * otherLevel;
+    return total;
 };

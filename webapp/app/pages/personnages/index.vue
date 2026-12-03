@@ -52,7 +52,7 @@
               {{ character.Name }}
             </p>
             <p class="truncate text-sm text-muted">
-              {{ [character.Species, character.Class].filter(Boolean).join(' · ') }} · Niveau {{ character.Level }}
+              {{ [character.Species, classesLabel(character.Classes)].filter(Boolean).join(' · ') }} · Niveau d'aventurier {{ character.Level }}
             </p>
           </div>
           <div class="flex shrink-0 items-center gap-1 text-sm">
@@ -87,30 +87,13 @@
               autofocus
             />
           </UFormField>
-          <UFormField
-            label="Classe"
-            required
-          >
-            <USelect
-              v-model="form.Class"
-              :items="[...characterClasses]"
-              placeholder="Choisir une classe"
-              class="w-full"
-            />
-          </UFormField>
+          <ClassesEditor v-model="form.Classes" />
           <UFormField label="Espèce">
             <USelect
               v-model="form.Species"
               :items="[...characterSpecies]"
               placeholder="Choisir une espèce"
               class="w-full"
-            />
-          </UFormField>
-          <UFormField label="Niveau">
-            <UInputNumber
-              v-model="form.Level"
-              :min="1"
-              :max="20"
             />
           </UFormField>
           <UFormField label="Caractéristiques">
@@ -149,7 +132,7 @@
           type="submit"
           form="create-character"
           :loading="saving"
-          :disabled="!form.Name.trim() || !form.Class.trim()"
+          :disabled="!form.Name.trim() || !form.Classes.length || form.Classes.some(c => !c.Name.trim())"
         >
           Créer
         </UButton>
@@ -170,9 +153,8 @@ const saving = ref(false)
 const createError = ref('')
 const emptyForm = () => ({
   Name: '',
-  Class: '',
+  Classes: [{ Name: '', Subclass: '', Level: 1 }] as CharacterClass[],
   Species: '',
-  Level: 1,
   Abilities: Object.fromEntries(abilities.map(a => [a.key, 10])) as Record<typeof abilities[number]['key'], number>
 })
 const form = reactive(emptyForm())
@@ -187,7 +169,7 @@ async function submit() {
   saving.value = true
   createError.value = ''
   try {
-    const character = await api.create({ ...form })
+    const character = await api.create({ ...form, Classes: form.Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })) })
     await navigateTo(`/personnages/${character.id}`)
   } catch (e) {
     createError.value = (e as { data?: { details?: string[] } }).data?.details?.join(' ') ?? 'Création impossible, réessayez.'

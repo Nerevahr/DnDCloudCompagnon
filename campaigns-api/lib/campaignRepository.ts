@@ -1,7 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto";
 import type { BatchGetCommandOutput } from "@aws-sdk/lib-dynamodb";
 import { BatchGetCommand, BatchWriteCommand, GetCommand, QueryCommand, TransactWriteCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
-import { docClient, tableName } from "@dndcloud/core";
+import { docClient, tableName, withClasses } from "@dndcloud/core";
 import { listCombatKeys } from "./combatRepository";
 import type { CampaignData, CampaignPatch } from "./validation";
 
@@ -149,7 +149,7 @@ export const listCampaigns = async (userId: string) => {
     });
 };
 
-// Résumés (nom, classe, espèce, niveau) des personnages choisis par les membres, indexés par CharacterId.
+// Résumés (nom, classes, espèce, niveau d'aventurier) des personnages choisis par les membres, indexés par CharacterId.
 // Un personnage supprimé depuis son choix est simplement absent du résultat.
 export const getCharacterSummaries = async (members: Member[]) => {
     const withCharacter = members.filter((member) => member.CharacterId);
@@ -158,10 +158,14 @@ export const getCharacterSummaries = async (members: Member[]) => {
         SK: `${CHARACTER_PREFIX}${member.CharacterId}`
     })));
 
-    return new Map(items.map(({ PK, SK, Name, Class, Species, Level }) => [
-        `${(PK as string).slice(USER_PREFIX.length)}/${(SK as string).slice(CHARACTER_PREFIX.length)}`,
-        { id: (SK as string).slice(CHARACTER_PREFIX.length), Name, Class, Species, Level }
-    ]));
+    return new Map(items.map((item) => {
+        const { PK, SK, Name, Species } = item;
+        const { Classes, Level } = withClasses(item);
+        return [
+            `${(PK as string).slice(USER_PREFIX.length)}/${(SK as string).slice(CHARACTER_PREFIX.length)}`,
+            { id: (SK as string).slice(CHARACTER_PREFIX.length), Name, Classes, Species, Level }
+        ];
+    }));
 };
 
 // Vrai si le personnage existe et appartient bien à l'utilisateur

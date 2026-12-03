@@ -14,9 +14,11 @@ Content-Type: application/json
 
 {
   "Name": "Aria",
-  "Class": "Magicien",
+  "Classes": [
+    { "Name": "Magicien", "Subclass": "Évocation", "Level": 3 },
+    { "Name": "Guerrier", "Level": 1 }
+  ],
   "Species": "Elfe",
-  "Level": 3,
   "Abilities": { "Intelligence": 16 },
   "HitPoints": { "Current": 18, "Max": 18 },
   "ArmorClass": 12
@@ -40,6 +42,10 @@ Content-Type: application/json
 
 {
   "HitPoints": { "Current": 7 },
+  "Classes": [
+    { "Name": "Magicien", "Subclass": "Évocation", "Level": 4 },
+    { "Name": "Guerrier", "Level": 1 }
+  ],
   "Notes": "Blessée par un gobelin"
 }
 

@@ -115,7 +115,7 @@
               <span class="min-w-0">
                 <span class="block truncate font-semibold">{{ character.Name }}</span>
                 <span class="block truncate text-sm text-muted">
-                  {{ [character.Species, character.Class].filter(Boolean).join(' · ') }} · Niveau {{ character.Level }}
+                  {{ [character.Species, classesLabel(character.Classes)].filter(Boolean).join(' · ') }} · Niveau d'aventurier {{ character.Level }}
                 </span>
               </span>
               <UIcon
@@ -219,7 +219,7 @@
                 v-if="member.Character"
                 class="truncate text-sm text-muted"
               >
-                {{ [member.Character.Species, member.Character.Class].filter(Boolean).join(' · ') }} · Niveau {{ member.Character.Level }}
+                {{ [member.Character.Species, classesLabel(member.Character.Classes)].filter(Boolean).join(' · ') }} · Niveau d'aventurier {{ member.Character.Level }}
               </p>
             </div>
             <UBadge

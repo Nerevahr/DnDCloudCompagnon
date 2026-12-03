@@ -16,7 +16,7 @@ export interface CampaignMember {
   JoinedAt: string
   CharacterId?: string
   // Absent si le personnage a été supprimé depuis son choix
-  Character?: { id: string, Name: string, Class: string, Species?: string, Level: number }
+  Character?: { id: string, Name: string, Classes: CharacterClass[], Species?: string, Level: number }
 }
 
 export interface Campaign extends Omit<CampaignSummary, 'UpdatedAt'> {

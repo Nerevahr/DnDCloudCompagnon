@@ -181,7 +181,7 @@ describe('Campaigns API', function () {
             expect(body.NeedsCharacter).to.equal(false);
             expect(body.Members.find((m: { UserId: string }) => m.UserId === USER)).to.deep.include({
                 CharacterId: 'ch1',
-                Character: { id: 'ch1', Name: 'Aria', Class: 'Magicien', Species: 'Elfe', Level: 3 }
+                Character: { id: 'ch1', Name: 'Aria', Classes: [{ Name: 'Magicien', Subclass: '', Level: 3 }], Species: 'Elfe', Level: 3 }
             });
         });
 

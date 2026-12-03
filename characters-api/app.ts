@@ -43,18 +43,18 @@ export const lambdaHandler = async (event: Event): Promise<Result> => {
     return { statusCode: 405, body: JSON.stringify({ error: `Méthode ${method} non supportée` }) };
 };
 
-// Représentation d'un personnage dans les réponses : champs stockés + valeurs dérivées (bonus de maîtrise,
+// Représentation d'un personnage dans les réponses : champs stockés + valeurs dérivées (niveau d'aventurier, bonus de maîtrise,
 // statistiques d'incantation, bonus des compétences et des jets de sauvegarde) calculées à chaque lecture + lien self
 const present = (event: Event, character: { id: string } & Record<string, unknown>) => {
-    const { Level, Class, Subclass, Abilities, SkillProficiencies, SkillExpertise } = character as Partial<CharacterData>;
-    const spellcasting = typeof Level === "number" && typeof Class === "string" && Abilities
-        ? computeSpellcasting(Class, Subclass ?? "", Abilities, Level)
-        : undefined;
+    // Level est le niveau d'aventurier, somme des niveaux des classes (voir withClasses)
+    const { Level, Classes, Abilities, SkillProficiencies, SkillExpertise } = character as Partial<CharacterData> & { Level?: number };
+    const hasClasses = typeof Level === "number" && Array.isArray(Classes) && Classes.length > 0;
+    const spellcasting = hasClasses && Abilities ? computeSpellcasting(Classes, Abilities, Level) : undefined;
 
     return {
         ...character,
         ...(typeof Level === "number" && { ProficiencyBonus: proficiencyBonus(Level) }),
-        ...(typeof Level === "number" && typeof Class === "string" && Abilities && { SavingThrows: computeSavingThrows(Class, Abilities, Level) }),
+        ...(hasClasses && Abilities && { SavingThrows: computeSavingThrows(Classes, Abilities, Level) }),
         ...(spellcasting && { Spellcasting: spellcasting }),
         ...(typeof Level === "number" && Abilities && { Skills: computeSkills(Abilities, Level, SkillProficiencies ?? [], SkillExpertise ?? []) }),
         _self: buildCharacterSelfLink(event, character.id)

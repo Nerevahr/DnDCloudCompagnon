@@ -45,24 +45,6 @@
               maxlength="100"
             />
           </UFormField>
-          <UFormField
-            label="Classe"
-            required
-          >
-            <USelect
-              v-model="form.Class"
-              :items="classItems"
-              placeholder="Choisir une classe"
-              class="w-full"
-            />
-          </UFormField>
-          <UFormField label="Sous-classe">
-            <UInput
-              v-model="form.Subclass"
-              class="w-full"
-              maxlength="50"
-            />
-          </UFormField>
           <UFormField label="Espèce">
             <USelect
               v-model="form.Species"
@@ -78,14 +60,11 @@
               maxlength="50"
             />
           </UFormField>
-          <UFormField label="Niveau">
-            <UInputNumber
-              v-model="form.Level"
-              :min="1"
-              :max="20"
-            />
-          </UFormField>
         </div>
+        <ClassesEditor
+          v-model="form.Classes"
+          class="mt-4"
+        />
       </UCard>
 
       <UCard>
@@ -240,7 +219,7 @@
           type="submit"
           icon="i-lucide-save"
           :loading="saving"
-          :disabled="!form.Name.trim() || !form.Class.trim()"
+          :disabled="!form.Name.trim() || !form.Classes.length || form.Classes.some(c => !c.Name.trim())"
         >
           Enregistrer
         </UButton>
@@ -294,14 +273,6 @@ watch(data, (character) => {
   }
 }, { immediate: true })
 
-// Liste des classes ; conserve une classe personnalisée déjà enregistrée sur la fiche
-const classItems = computed(() => {
-  const current = form.value?.Class
-  return current && !(characterClasses as readonly string[]).includes(current)
-    ? [current, ...characterClasses]
-    : [...characterClasses]
-})
-
 // Liste des espèces ; conserve une espèce personnalisée déjà enregistrée sur la fiche
 const speciesItems = computed(() => {
   const current = form.value?.Species
@@ -340,10 +311,10 @@ async function save() {
   if (!form.value) return
   saving.value = true
   saveError.value = ''
-  const { Name, Class, Subclass, Species, Background, Level, ArmorClass, Abilities, HitPoints, Notes, Gold, Spells, SkillProficiencies, SkillExpertise } = form.value
+  const { Name, Classes, Species, Background, ArmorClass, Abilities, HitPoints, Notes, Gold, Spells, SkillProficiencies, SkillExpertise } = form.value
   try {
     const updated = await api.update(id, {
-      Name, Class, Subclass, Species: Species ?? '', Background, Level, ArmorClass, Abilities, HitPoints, Notes,
+      Name, Classes: Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })), Species: Species ?? '', Background, ArmorClass, Abilities, HitPoints, Notes,
       // Arrondi au centième : évite les erreurs de flottants du champ numérique
       Gold: Math.round((Gold ?? 0) * 100) / 100,
       Spells, SkillProficiencies, SkillExpertise

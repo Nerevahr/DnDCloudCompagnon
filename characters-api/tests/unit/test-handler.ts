@@ -60,7 +60,7 @@ describe('Characters API', function () {
                     {
                         id: 'abc',
                         Name: 'Aria',
-                        Class: 'Magicien',
+                        Classes: [{ Name: 'Magicien', Subclass: '', Level: 3 }],
                         Species: 'Elfe',
                         Level: 3,
                         HitPoints: { Current: 10, Max: 18, Temporary: 0 },
@@ -90,7 +90,7 @@ describe('Characters API', function () {
             const result = await lambdaHandler(buildEvent('GET', { id: 'abc' }));
 
             expect(result.statusCode).to.equal(200);
-            expect(parse(result)).to.deep.equal({ id: 'abc', Name: 'Aria', Class: 'Magicien', Level: 5, ProficiencyBonus: 3, _self: `${SELF_BASE}/abc` });
+            expect(parse(result)).to.deep.equal({ id: 'abc', Name: 'Aria', Classes: [{ Name: 'Magicien', Subclass: '', Level: 5 }], Level: 5, ProficiencyBonus: 3, _self: `${SELF_BASE}/abc` });
             expect(ddbMock.commandCalls(GetCommand)[0].args[0].input.Key).to.deep.equal({ PK: `USER#${OWNER}`, SK: 'CHARACTER#abc' });
         });
 
@@ -209,12 +209,13 @@ describe('Characters API', function () {
         it('creates a character with defaults and returns 201 with a Location header', async () => {
             ddbMock.on(PutCommand).resolves({});
 
-            const result = await lambdaHandler(buildEvent('POST', { body: { Name: '  Aria ', Class: 'Magicien', Level: 3, Abilities: { Intelligence: 16 } } }));
+            const result = await lambdaHandler(buildEvent('POST', { body: { Name: '  Aria ', Classes: [{ Name: 'Magicien', Level: 3 }], Abilities: { Intelligence: 16 } } }));
 
             expect(result.statusCode).to.equal(201);
             const body = parse(result);
             expect(body.id).to.be.a('string');
             expect(body.Name).to.equal('Aria');
+            expect(body.Classes).to.deep.equal([{ Name: 'Magicien', Subclass: '', Level: 3 }]);
             expect(body.Level).to.equal(3);
             expect(body.ProficiencyBonus).to.equal(2);
             expect(body.Abilities).to.deep.equal({ Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 16, Wisdom: 10, Charisma: 10 });
@@ -227,6 +228,8 @@ describe('Characters API', function () {
             const item = ddbMock.commandCalls(PutCommand)[0].args[0].input.Item!;
             expect(item.PK).to.equal(`USER#${OWNER}`);
             expect(item.SK).to.equal(`CHARACTER#${body.id}`);
+            // Le niveau d'aventurier est calculé, jamais stocké
+            expect(item).to.not.have.any.keys('Level', 'Class', 'Subclass');
         });
 
         it('computes max hit points from class, level and Constitution (D&D 2024)', async () => {
@@ -234,32 +237,118 @@ describe('Characters API', function () {
             const create = async (body: Record<string, unknown>) => parse(await lambdaHandler(buildEvent('POST', { body }))).HitPoints;
 
             // Niveau 1 : dé de vie max + mod. Con. (Barbare d12, Con 16 → 12 + 3)
-            expect(await create({ Name: 'Grog', Class: 'Barbare', Abilities: { Constitution: 16 } })).to.deep.equal({ Current: 15, Max: 15, Temporary: 0 });
+            expect(await create({ Name: 'Grog', Classes: [{ Name: 'Barbare', Level: 1 }], Abilities: { Constitution: 16 } })).to.deep.equal({ Current: 15, Max: 15, Temporary: 0 });
             // Niveaux suivants : moyenne arrondie au supérieur (d10 → 6) + mod. Con. (Guerrier niv. 5, Con 14 → 12 + 4 × 8)
-            expect((await create({ Name: 'A', Class: 'Guerrier', Level: 5, Abilities: { Constitution: 14 } })).Max).to.equal(44);
+            expect((await create({ Name: 'A', Classes: [{ Name: 'Guerrier', Level: 5 }], Abilities: { Constitution: 14 } })).Max).to.equal(44);
             // Malus de Constitution : au moins 1 PV par niveau (Magicien niv. 2, Con 1 → 1 + 1)
-            expect((await create({ Name: 'B', Class: 'Magicien', Level: 2, Abilities: { Constitution: 1 } })).Max).to.equal(2);
+            expect((await create({ Name: 'B', Classes: [{ Name: 'Magicien', Level: 2 }], Abilities: { Constitution: 1 } })).Max).to.equal(2);
             // Nom de classe insensible à la casse et aux accents
-            expect((await create({ Name: 'C', Class: 'RÔDEUR' })).Max).to.equal(10);
+            expect((await create({ Name: 'C', Classes: [{ Name: 'RÔDEUR', Level: 1 }] })).Max).to.equal(10);
             // PV max fournis explicitement : respectés
-            expect(await create({ Name: 'D', Class: 'Clerc', HitPoints: { Max: 30 } })).to.deep.equal({ Current: 30, Max: 30, Temporary: 0 });
+            expect(await create({ Name: 'D', Classes: [{ Name: 'Clerc', Level: 1 }], HitPoints: { Max: 30 } })).to.deep.equal({ Current: 30, Max: 30, Temporary: 0 });
             // Classe inconnue : calcul impossible
-            expect((await create({ Name: 'E', Class: 'Chronomancien' })).Max).to.equal(0);
+            expect((await create({ Name: 'E', Classes: [{ Name: 'Chronomancien', Level: 1 }] })).Max).to.equal(0);
+            // Multiclassage : dé de vie max seulement au niveau 1 de la première classe, puis moyenne de chaque classe
+            // (Guerrier 2 / Magicien 3, Con 10 : 10 + 6 + 3 × 4 = 28)
+            expect((await create({ Name: 'F', Classes: [{ Name: 'Guerrier', Level: 2 }, { Name: 'Magicien', Level: 3 }] })).Max).to.equal(28);
+            // Une classe inconnue dans la liste empêche le calcul
+            expect((await create({ Name: 'G', Classes: [{ Name: 'Guerrier', Level: 2 }, { Name: 'Chronomancien', Level: 1 }] })).Max).to.equal(0);
         });
 
         it('derives the proficiency bonus from the level', async () => {
             ddbMock.on(PutCommand).resolves({});
             const bonusAt = async (Level: number) =>
-                parse(await lambdaHandler(buildEvent('POST', { body: { Name: 'A', Class: 'Guerrier', Level } }))).ProficiencyBonus;
+                parse(await lambdaHandler(buildEvent('POST', { body: { Name: 'A', Classes: [{ Name: 'Guerrier', Level }] } }))).ProficiencyBonus;
 
             const bonuses = [await bonusAt(1), await bonusAt(4), await bonusAt(5), await bonusAt(9), await bonusAt(13), await bonusAt(17), await bonusAt(20)];
 
             expect(bonuses).to.deep.equal([2, 2, 3, 4, 5, 6, 6]);
         });
 
+        it('derives the adventurer level and proficiency bonus from the sum of the class levels', async () => {
+            ddbMock.on(PutCommand).resolves({});
+
+            const body = parse(await lambdaHandler(buildEvent('POST', {
+                body: { Name: 'A', Classes: [{ Name: 'Guerrier', Subclass: 'Champion', Level: 3 }, { Name: 'Magicien', Level: 2 }] }
+            })));
+
+            expect(body.Level).to.equal(5);
+            expect(body.ProficiencyBonus).to.equal(3);
+            expect(body.Classes).to.deep.equal([
+                { Name: 'Guerrier', Subclass: 'Champion', Level: 3 },
+                { Name: 'Magicien', Subclass: '', Level: 2 }
+            ]);
+            expect(ddbMock.commandCalls(PutCommand)[0].args[0].input.Item!.Classes).to.deep.equal(body.Classes);
+        });
+
+        it('validates the list of classes', async () => {
+            const errorsOf = async (Classes: unknown) => {
+                const result = await lambdaHandler(buildEvent('POST', { body: { Name: 'A', Classes } }));
+                expect(result.statusCode).to.equal(400);
+                return parse(result).details as string[];
+            };
+
+            expect(await errorsOf([])).to.deep.equal(['"Classes" doit être une liste de 1 à 12 classes']);
+            expect(await errorsOf('Magicien')).to.deep.equal(['"Classes" doit être une liste de 1 à 12 classes']);
+            expect(await errorsOf([{ Name: 'Magicien', Level: 21 }])).to.include('"Classes[0].Level" doit être un entier entre 1 et 20');
+            expect(await errorsOf([{ Name: 'Magicien' }])).to.include('"Classes[0].Level" doit être un entier entre 1 et 20');
+            expect(await errorsOf([{ Level: 1 }])).to.include('"Classes[0].Name" doit être une chaîne de 1 à 50 caractères');
+            expect(await errorsOf([{ Name: 'Magicien', Level: 1, Luck: 3 }])).to.include('Champ inconnu : "Classes[0].Luck"');
+            expect(await errorsOf(['Magicien'])).to.include('"Classes[0]" doit être un objet');
+            // Deux fois la même classe (insensible à la casse et aux accents)
+            expect(await errorsOf([{ Name: 'Rôdeur', Level: 1 }, { Name: 'rodeur', Level: 2 }])).to.deep.equal(['"Classes" ne peut pas contenir deux fois la même classe']);
+            // Niveau d'aventurier plafonné à 20
+            expect(await errorsOf([{ Name: 'Guerrier', Level: 12 }, { Name: 'Magicien', Level: 9 }])).to.deep.equal([
+                "Le niveau d'aventurier (somme des niveaux des classes) ne peut pas dépasser 20"
+            ]);
+            expect(ddbMock.calls()).to.have.length(0);
+        });
+
+        it('computes multiclass spellcasting, slots and saving throws', async () => {
+            const present = async (Classes: unknown[]) => {
+                ddbMock.on(GetCommand).resolves({
+                    Item: {
+                        PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'X', Classes,
+                        Abilities: { Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 16, Wisdom: 14, Charisma: 12 }
+                    }
+                });
+                return parse(await lambdaHandler(buildEvent('GET', { id: 'abc' })));
+            };
+
+            // Seule la classe qui incante compte pour les emplacements : Magicien 3 / Guerrier 2 → table du Magicien niv. 3
+            const single = await present([{ Name: 'Magicien', Subclass: '', Level: 3 }, { Name: 'Guerrier', Subclass: '', Level: 2 }]);
+            expect(single.Level).to.equal(5);
+            expect(single.Spellcasting.SpellSlots).to.deep.equal({ 1: 4, 2: 2 });
+            // Bonus de maîtrise du niveau d'aventurier (5 → +3) : DD 8 + 3 + 3
+            expect(single.Spellcasting.SaveDC).to.equal(14);
+            expect(single.Spellcasting).to.not.have.property('ByClass');
+            // Jets de sauvegarde : seule la classe de départ (la première) donne ses maîtrises
+            expect(single.SavingThrows.Intelligence.Proficient).to.equal(true);
+            expect(single.SavingThrows.Strength.Proficient).to.equal(false);
+
+            // Magicien 3 + Clerc 2 : niveau de lanceur 5 → { 4, 3, 2 } ; statistiques par classe
+            const double = await present([{ Name: 'Magicien', Subclass: '', Level: 3 }, { Name: 'Clerc', Subclass: '', Level: 2 }]);
+            expect(double.Spellcasting.SpellSlots).to.deep.equal({ 1: 4, 2: 3, 3: 2 });
+            expect(double.Spellcasting.Ability).to.equal('Intelligence');
+            expect(double.Spellcasting.ByClass.map((c: { Class: string; Ability: string }) => [c.Class, c.Ability])).to.deep.equal([['Magicien', 'Intelligence'], ['Clerc', 'Wisdom']]);
+
+            // Demi-lanceur (moitié arrondie au supérieur) : Magicien 2 + Paladin 3 → 2 + 2 = niveau 4
+            const half = await present([{ Name: 'Magicien', Subclass: '', Level: 2 }, { Name: 'Paladin', Subclass: '', Level: 3 }]);
+            expect(half.Spellcasting.SpellSlots).to.deep.equal({ 1: 4, 2: 3 });
+            // Tiers de lanceur (arrondi à l'inférieur) : Clerc 3 + Guerrier Chevalier occulte 6 → 3 + 2 = niveau 5
+            const third = await present([{ Name: 'Clerc', Subclass: '', Level: 3 }, { Name: 'Guerrier', Subclass: 'Chevalier occulte', Level: 6 }]);
+            expect(third.Spellcasting.SpellSlots).to.deep.equal({ 1: 4, 2: 3, 3: 2 });
+            // Magie de pacte : ses emplacements s'ajoutent à ceux des autres classes (Occultiste 5 : 2 emplacements de niveau 3)
+            const pact = await present([{ Name: 'Magicien', Subclass: '', Level: 5 }, { Name: 'Occultiste', Subclass: '', Level: 5 }]);
+            expect(pact.Spellcasting.SpellSlots).to.deep.equal({ 1: 4, 2: 3, 3: 4 });
+
+            // Aucune classe ne lance de sorts
+            expect((await present([{ Name: 'Barbare', Subclass: '', Level: 3 }, { Name: 'Guerrier', Subclass: '', Level: 2 }])).Spellcasting).to.equal(undefined);
+        });
+
         it('stores gold with at most 2 decimals', async () => {
             ddbMock.on(PutCommand).resolves({});
-            const create = async (body: Record<string, unknown>) => lambdaHandler(buildEvent('POST', { body: { Name: 'A', Class: 'Clerc', ...body } }));
+            const create = async (body: Record<string, unknown>) => lambdaHandler(buildEvent('POST', { body: { Name: 'A', Classes: [{ Name: 'Clerc', Level: 1 }], ...body } }));
 
             expect(parse(await create({})).Gold).to.equal(0);
             expect(parse(await create({ Gold: 12.5 })).Gold).to.equal(12.5);
@@ -271,22 +360,25 @@ describe('Characters API', function () {
             }
         });
 
-        it('rejects a missing Name and Class', async () => {
-            const result = await lambdaHandler(buildEvent('POST', { body: { Level: 2 } }));
+        it('rejects a missing Name and Classes', async () => {
+            const result = await lambdaHandler(buildEvent('POST', { body: { ArmorClass: 12 } }));
 
             expect(result.statusCode).to.equal(400);
-            expect(parse(result).details).to.deep.equal(['"Name" est obligatoire', '"Class" est obligatoire']);
+            expect(parse(result).details).to.deep.equal(['"Name" est obligatoire', '"Classes" est obligatoire']);
             expect(ddbMock.calls()).to.have.length(0);
         });
 
         it('rejects invalid values and unknown fields', async () => {
             const result = await lambdaHandler(buildEvent('POST', {
-                body: { Name: 'Aria', Class: 'Magicien', Level: 21, Abilities: { Luck: 5, Strength: 0 }, PK: 'USER#other', Spells: [1] }
+                body: { Name: 'Aria', Classes: [{ Name: 'Magicien', Level: 21 }], Class: 'Magicien', Level: 3, Abilities: { Luck: 5, Strength: 0 }, PK: 'USER#other', Spells: [1] }
             }));
 
             expect(result.statusCode).to.equal(400);
             const details: string[] = parse(result).details;
-            expect(details).to.include('"Level" doit être un entier entre 1 et 20');
+            expect(details).to.include('"Classes[0].Level" doit être un entier entre 1 et 20');
+            // Les anciens champs ne sont plus acceptés : la classe et le niveau passent par Classes
+            expect(details).to.include('Champ inconnu : "Class"');
+            expect(details).to.include('Champ inconnu : "Level"');
             expect(details).to.include('Champ inconnu : "Abilities.Luck"');
             expect(details).to.include('"Abilities.Strength" doit être un entier entre 1 et 30');
             expect(details).to.include('Champ inconnu : "PK"');
@@ -317,10 +409,22 @@ describe('Characters API', function () {
             expect(input.ExpressionAttributeValues).to.include({ ':HitPoints_Current': 5, ':Notes': 'Blessée' });
         });
 
+        it('replaces the classes and removes the fields stored before multiclassing', async () => {
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria', Classes: [{ Name: 'Magicien', Subclass: '', Level: 4 }, { Name: 'Clerc', Subclass: '', Level: 1 }] } });
+
+            const result = await lambdaHandler(buildEvent('PATCH', { id: 'abc', body: { Classes: [{ Name: 'Magicien', Level: 4 }, { Name: 'Clerc', Level: 1 }] } }));
+
+            expect(result.statusCode).to.equal(200);
+            expect(parse(result).Level).to.equal(5);
+            const input = ddbMock.commandCalls(UpdateCommand)[0].args[0].input;
+            expect(input.UpdateExpression).to.equal('SET #UpdatedAt = :UpdatedAt, #Classes = :Classes REMOVE #Class, #Subclass, #Level');
+            expect(input.ExpressionAttributeValues).to.deep.include({ ':Classes': [{ Name: 'Magicien', Subclass: '', Level: 4 }, { Name: 'Clerc', Subclass: '', Level: 1 }] });
+        });
+
         it('returns 404 when the character does not exist', async () => {
             ddbMock.on(UpdateCommand).rejects(conditionalCheckFailed());
 
-            const result = await lambdaHandler(buildEvent('PATCH', { id: 'nope', body: { Level: 4 } }));
+            const result = await lambdaHandler(buildEvent('PATCH', { id: 'nope', body: { Classes: [{ Name: 'Magicien', Level: 4 }] } }));
 
             expect(result.statusCode).to.equal(404);
         });

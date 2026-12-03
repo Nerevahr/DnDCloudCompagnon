@@ -1,3 +1,4 @@
+import { normalizeForComparison, type CharacterClass } from "@dndcloud/core";
 import { computeMaxHitPoints } from "./hitPoints";
 import { SKILL_KEYS } from "./skills";
 
@@ -7,11 +8,11 @@ export const HIT_POINT_FIELDS = ["Current", "Max", "Temporary"] as const;
 
 export interface CharacterData {
     Name: string;
-    Class: string;
-    Subclass: string;
+    // Classes du personnage, chacune avec son propre niveau et sa sous-classe. Le niveau d'aventurier
+    // (somme des niveaux des classes) est calculé à la lecture, il n'est pas stocké.
+    Classes: CharacterClass[];
     Species: string;
     Background: string;
-    Level: number;
     Abilities: Record<typeof ABILITIES[number], number>;
     HitPoints: Record<typeof HIT_POINT_FIELDS[number], number>;
     ArmorClass: number;
@@ -36,11 +37,9 @@ export type CharacterPatch = {
 
 export type ValidationResult<T> = { ok: true; value: T } | { ok: false; errors: string[] };
 
-export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Class"> = {
-    Subclass: "",
+export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Classes"> = {
     Species: "",
     Background: "",
-    Level: 1,
     Abilities: { Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 10, Wisdom: 10, Charisma: 10 },
     HitPoints: { Current: 0, Max: 0, Temporary: 0 },
     ArmorClass: 10,
@@ -56,17 +55,24 @@ export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Class"> = {
 
 const STRING_FIELDS = {
     Name: { min: 1, max: 100 },
-    Class: { min: 1, max: 50 },
-    Subclass: { min: 0, max: 50 },
     Species: { min: 0, max: 50 },
     Background: { min: 0, max: 50 },
     Notes: { min: 0, max: 5000 }
 } as const;
 
 const INTEGER_FIELDS = {
-    Level: { min: 1, max: 20 },
     ArmorClass: { min: 0, max: 40 }
 } as const;
+
+// Une classe de personnage : son nom, sa sous-classe (facultative) et son niveau
+const CLASS_NAME_LENGTH = { min: 1, max: 50 };
+const SUBCLASS_MAX_LENGTH = 50;
+const CLASS_LEVEL_RANGE = { min: 1, max: 20 };
+const CLASS_FIELDS = ["Name", "Subclass", "Level"] as const;
+// Une seule entrée par classe : il n'y en a pas plus de 12 dans les règles
+const MAX_CLASSES = 12;
+// Le niveau d'aventurier (somme des niveaux des classes) ne dépasse pas 20
+const MAX_ADVENTURER_LEVEL = 20;
 
 const ABILITY_RANGE = { min: 1, max: 30 };
 // Aucune classe n'a plus de 4 emplacements d'un même niveau
@@ -112,6 +118,59 @@ const validateNumberGroup = <K extends string>(
     return result;
 };
 
+// Valide la liste des classes : au moins une, sans doublon, chacune avec un nom et un niveau, 20 niveaux au total
+const validateClasses = (value: unknown, errors: string[]): CharacterClass[] | undefined => {
+    if (!Array.isArray(value) || value.length < 1 || value.length > MAX_CLASSES) {
+        errors.push(`"Classes" doit être une liste de 1 à ${MAX_CLASSES} classes`);
+        return undefined;
+    }
+
+    const initialErrors = errors.length;
+    const classes: CharacterClass[] = [];
+
+    value.forEach((entry, index) => {
+        const label = `Classes[${index}]`;
+        if (!isPlainObject(entry)) {
+            errors.push(`"${label}" doit être un objet`);
+            return;
+        }
+
+        for (const key of Object.keys(entry)) {
+            if (!(CLASS_FIELDS as readonly string[]).includes(key)) {
+                errors.push(`Champ inconnu : "${label}.${key}"`);
+            }
+        }
+
+        const name = typeof entry.Name === "string" ? entry.Name.trim() : undefined;
+        const subclass = entry.Subclass === undefined ? "" : typeof entry.Subclass === "string" ? entry.Subclass.trim() : undefined;
+        const validName = name !== undefined && name.length >= CLASS_NAME_LENGTH.min && name.length <= CLASS_NAME_LENGTH.max;
+        if (!validName) {
+            errors.push(`"${label}.Name" doit être une chaîne de ${CLASS_NAME_LENGTH.min} à ${CLASS_NAME_LENGTH.max} caractères`);
+        }
+        if (subclass === undefined || subclass.length > SUBCLASS_MAX_LENGTH) {
+            errors.push(`"${label}.Subclass" doit être une chaîne de ${SUBCLASS_MAX_LENGTH} caractères maximum`);
+        }
+        if (checkInteger(`${label}.Level`, entry.Level, CLASS_LEVEL_RANGE, errors) && validName && subclass !== undefined && subclass.length <= SUBCLASS_MAX_LENGTH) {
+            classes.push({ Name: name, Subclass: subclass, Level: entry.Level });
+        }
+    });
+
+    if (errors.length > initialErrors) {
+        return undefined;
+    }
+
+    const names = classes.map(({ Name }) => normalizeForComparison(Name));
+    if (new Set(names).size !== names.length) {
+        errors.push('"Classes" ne peut pas contenir deux fois la même classe');
+        return undefined;
+    }
+    if (classes.reduce((total, { Level }) => total + Level, 0) > MAX_ADVENTURER_LEVEL) {
+        errors.push(`Le niveau d'aventurier (somme des niveaux des classes) ne peut pas dépasser ${MAX_ADVENTURER_LEVEL}`);
+        return undefined;
+    }
+    return classes;
+};
+
 // Valide un corps de requête partiel : tout champ présent doit être valide, tout champ inconnu est refusé
 export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> => {
     if (!isPlainObject(body)) {
@@ -134,6 +193,9 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
             if (checkInteger(key, value, INTEGER_FIELDS[key as keyof typeof INTEGER_FIELDS], errors)) {
                 patch[key] = value;
             }
+        } else if (key === "Classes") {
+            const classes = validateClasses(value, errors);
+            if (classes) patch[key] = classes;
         } else if (key === "Abilities") {
             const abilities = validateNumberGroup(key, value, ABILITIES, ABILITY_RANGE, errors);
             if (abilities) patch[key] = abilities;
@@ -176,25 +238,24 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
     return errors.length > 0 ? { ok: false, errors } : { ok: true, value: patch as CharacterPatch };
 };
 
-// Valide la création d'un personnage : Name et Class sont obligatoires, le reste prend sa valeur par défaut
+// Valide la création d'un personnage : Name et Classes sont obligatoires, le reste prend sa valeur par défaut
 export const validateNewCharacter = (body: unknown): ValidationResult<CharacterData> => {
     const result = validatePatch(body);
     if (!result.ok) {
         return result;
     }
 
-    const missing = (["Name", "Class"] as const).filter((field) => result.value[field] === undefined);
+    const missing = (["Name", "Classes"] as const).filter((field) => result.value[field] === undefined);
     if (missing.length > 0) {
         return { ok: false, errors: missing.map((field) => `"${field}" est obligatoire`) };
     }
 
     const { Abilities, HitPoints, ...rest } = result.value;
     const abilities = { ...DEFAULT_CHARACTER.Abilities, ...Abilities };
-    const level = rest.Level ?? DEFAULT_CHARACTER.Level;
 
-    // PV max calculés d'après la classe, le niveau et la Constitution, sauf si le client les fournit
+    // PV max calculés d'après les classes, leurs niveaux et la Constitution, sauf si le client les fournit
     // explicitement (ex: PV obtenus par jets de dés). Les PV actuels démarrent au maximum.
-    const maxHitPoints = HitPoints?.Max ?? computeMaxHitPoints(rest.Class!, level, abilities.Constitution) ?? 0;
+    const maxHitPoints = HitPoints?.Max ?? computeMaxHitPoints(rest.Classes!, abilities.Constitution) ?? 0;
 
     return {
         ok: true,

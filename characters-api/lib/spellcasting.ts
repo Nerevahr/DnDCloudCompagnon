@@ -1,4 +1,4 @@
-import { normalizeForComparison } from "@dndcloud/core";
+import { normalizeForComparison, type CharacterClass } from "@dndcloud/core";
 import { abilityModifier } from "./hitPoints";
 import { proficiencyBonus } from "./proficiency";
 import type { CharacterData } from "./validation";
@@ -70,39 +70,98 @@ const slotsFor = (classKey: string, level: number): Record<number, number> => {
     return Object.fromEntries(row.map((count, index) => [index + 1, count]));
 };
 
+// Niveau de lanceur de sorts apporté par une classe au multiclassage (règles 2024) : tous les niveaux d'un
+// lanceur complet, la moitié (arrondie au supérieur) d'un demi-lanceur, le tiers (arrondi à l'inférieur) d'un
+// tiers de lanceur. La Magie de pacte de l'Occultiste est à part : ses emplacements s'ajoutent sans compter ici.
+const casterLevelOf = (classKey: string, level: number): number => {
+    if (classKey === "occultiste") return 0;
+    const table = SLOTS_BY_CLASS[classKey];
+    if (table === FULL_CASTER_SLOTS) return level;
+    if (table === HALF_CASTER_SLOTS) return Math.ceil(level / 2);
+    return Math.floor(level / 3);
+};
+
+// Emplacements d'un personnage qui incante avec plusieurs classes : table des lanceurs complets pour le niveau
+// de lanceur combiné, plus les emplacements de Magie de pacte (ajoutés au niveau de sort correspondant).
+const combinedSlots = (casters: readonly { key: string; level: number }[]): Record<number, number> => {
+    const casterLevel = casters.reduce((total, { key, level }) => total + casterLevelOf(key, level), 0);
+    const row = FULL_CASTER_SLOTS[Math.min(casterLevel, FULL_CASTER_SLOTS.length) - 1] ?? [];
+    const slots: Record<number, number> = Object.fromEntries(row.map((count, index) => [index + 1, count]));
+
+    for (const { key, level } of casters) {
+        if (key === "occultiste") {
+            for (const [slotLevel, count] of Object.entries(slotsFor(key, level))) {
+                slots[Number(slotLevel)] = (slots[Number(slotLevel)] ?? 0) + count;
+            }
+        }
+    }
+    return slots;
+};
+
+export interface ClassSpellcasting {
+    Class: string;
+    Ability: Ability;
+    Modifier: number;
+    SaveDC: number;
+    AttackBonus: number;
+}
+
 export interface Spellcasting {
+    // Statistiques de la première classe qui incante (voir ByClass pour les autres)
     Ability: Ability;
     Modifier: number;
     SaveDC: number;
     AttackBonus: number;
     SpellSlots: Record<number, number>;
+    // Présent seulement si plusieurs classes incantent : leurs statistiques respectives
+    ByClass?: ClassSpellcasting[];
 }
 
-// Statistiques d'incantation, ou undefined si la classe (et la sous-classe) n'incante pas.
+// Caractéristique d'incantation d'une classe (ou de sa sous-classe), undefined si elle n'incante pas
+const abilityOfClass = ({ Name, Subclass }: CharacterClass): Ability | undefined => {
+    const classKey = normalizeForComparison(Name);
+    return SPELLCASTING_ABILITY_BY_CLASS[classKey]
+        ?? (normalizeForComparison(Subclass).includes(SPELLCASTING_SUBCLASSES[classKey] ?? "\0") ? "Intelligence" : undefined);
+};
+
+// Statistiques d'incantation, ou undefined si aucune classe (ni sous-classe) n'incante.
 // DD de sauvegarde des sorts = 8 + bonus de maîtrise + modificateur de la caractéristique d'incantation ;
-// bonus d'attaque des sorts = bonus de maîtrise + ce modificateur.
+// bonus d'attaque des sorts = bonus de maîtrise + ce modificateur. Le bonus de maîtrise dépend du niveau
+// d'aventurier. Avec une seule classe lanceuse, ses emplacements viennent de sa propre table, selon son niveau ;
+// avec plusieurs, de la règle de multiclassage (voir combinedSlots).
 export const computeSpellcasting = (
-    className: string,
-    subclass: string,
+    classes: readonly CharacterClass[],
     abilities: CharacterData["Abilities"],
     level: number
 ): Spellcasting | undefined => {
-    const classKey = normalizeForComparison(className);
-    const ability: Ability | undefined = SPELLCASTING_ABILITY_BY_CLASS[classKey]
-        ?? (normalizeForComparison(subclass).includes(SPELLCASTING_SUBCLASSES[classKey] ?? "\0") ? "Intelligence" : undefined);
+    const proficiency = proficiencyBonus(level);
+    const casters = classes.flatMap((characterClass) => {
+        const ability = abilityOfClass(characterClass);
+        if (!ability) return [];
 
-    if (!ability) {
+        const modifier = abilityModifier(abilities[ability]);
+        return [{
+            key: normalizeForComparison(characterClass.Name),
+            level: characterClass.Level,
+            stats: {
+                Class: characterClass.Name,
+                Ability: ability,
+                Modifier: modifier,
+                SaveDC: 8 + proficiency + modifier,
+                AttackBonus: proficiency + modifier
+            }
+        }];
+    });
+
+    if (casters.length === 0) {
         return undefined;
     }
 
-    const modifier = abilityModifier(abilities[ability]);
-    const proficiency = proficiencyBonus(level);
+    const { Class: _class, ...primary } = casters[0].stats;
 
     return {
-        Ability: ability,
-        Modifier: modifier,
-        SaveDC: 8 + proficiency + modifier,
-        AttackBonus: proficiency + modifier,
-        SpellSlots: slotsFor(classKey, level)
+        ...primary,
+        SpellSlots: casters.length === 1 ? slotsFor(casters[0].key, casters[0].level) : combinedSlots(casters),
+        ...(casters.length > 1 && { ByClass: casters.map(({ stats }) => stats) })
     };
 };

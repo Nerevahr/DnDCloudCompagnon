@@ -49,8 +49,8 @@
           />
         </div>
         <p class="text-muted">
-          {{ [character.Species, character.Class, character.Subclass].filter(Boolean).join(' · ') }}
-          · Niveau {{ character.Level }}
+          {{ [character.Species, classesLabel(character.Classes, true)].filter(Boolean).join(' · ') }}
+          · Niveau d'aventurier {{ character.Level }}
         </p>
         <p
           v-if="character.Background"
@@ -207,15 +207,16 @@
 
       <div v-show="section === 'spells'">
         <div
-          v-if="spellcastingStats.length"
+          v-for="block in spellcastingBlocks"
+          :key="block.title"
           class="mt-6"
         >
           <p class="mb-2 text-sm text-muted">
-            Caractéristique d'incantation : {{ spellcastingAbilityLabel }}
+            {{ block.title }}
           </p>
           <dl class="grid grid-cols-3 gap-3">
             <div
-              v-for="stat in spellcastingStats"
+              v-for="stat in block.stats"
               :key="stat.label"
               class="flex flex-col rounded-lg border border-default p-3 text-center"
             >
@@ -569,18 +570,19 @@ async function toggleSlot(level: number, index: number) {
   }
 }
 
-const spellcastingAbilityLabel = computed(() =>
-  abilities.find(a => a.key === character.value?.Spellcasting?.Ability)?.label
-)
-
-const spellcastingStats = computed(() => {
+// Statistiques d'incantation : un bloc par classe qui incante (un seul sans multiclassage)
+const spellcastingBlocks = computed(() => {
   const spellcasting = character.value?.Spellcasting
   if (!spellcasting) return []
-  return [
-    { label: 'Modificateur', value: signed(spellcasting.Modifier) },
-    { label: 'DD de sauvegarde', value: spellcasting.SaveDC },
-    { label: 'Bonus d\'attaque', value: signed(spellcasting.AttackBonus) }
-  ]
+  const entries = spellcasting.ByClass ?? [{ Class: '', ...spellcasting }]
+  return entries.map(entry => ({
+    title: `${entry.Class ? `${entry.Class} · ` : ''}Caractéristique d'incantation : ${abilities.find(a => a.key === entry.Ability)?.label}`,
+    stats: [
+      { label: 'Modificateur', value: signed(entry.Modifier) },
+      { label: 'DD de sauvegarde', value: entry.SaveDC },
+      { label: 'Bonus d\'attaque', value: signed(entry.AttackBonus) }
+    ]
+  }))
 })
 
 const combatStats = computed(() => {
