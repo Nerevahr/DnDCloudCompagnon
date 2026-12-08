@@ -335,6 +335,51 @@
             </p>
           </div>
         </button>
+
+        <UButton
+          icon="i-lucide-plus"
+          color="neutral"
+          variant="outline"
+          block
+          class="mt-4"
+          @click="openItemPicker"
+        >
+          Ajouter des objets
+        </UButton>
+        <UAlert
+          v-if="itemsError"
+          color="error"
+          variant="subtle"
+          class="mt-4"
+          title="Impossible de charger les objets"
+          :description="itemsError.message"
+        />
+        <p
+          v-if="!inventory.length"
+          class="mt-4 rounded-lg border border-dashed border-default py-10 text-center text-muted"
+        >
+          Inventaire vide.
+        </p>
+        <ul
+          v-else
+          class="mt-4 divide-y divide-default rounded-lg border border-default"
+        >
+          <li
+            v-for="item in inventory"
+            :key="item.id"
+            class="flex items-center justify-between gap-3 px-3 py-2"
+          >
+            <div class="min-w-0">
+              <p class="truncate">
+                {{ item.name }}
+              </p>
+              <p class="text-sm text-muted">
+                {{ item.type }}
+              </p>
+            </div>
+            <span class="shrink-0 font-semibold tabular-nums">× {{ item.quantity }}</span>
+          </li>
+        </ul>
       </div>
 
       <UCard v-if="character.Notes">
@@ -377,6 +422,18 @@
       :saving="savingSpells"
       :save-error="spellPickerError"
       @save="saveSpells"
+    />
+
+    <ItemPicker
+      v-if="character"
+      v-model:open="itemPickerOpen"
+      :items="itemList?.items ?? []"
+      :owned="character.Items ?? []"
+      :loading="itemsStatus === 'pending'"
+      :load-error="Boolean(itemsError)"
+      :saving="savingItems"
+      :save-error="itemPickerError"
+      @add="addItems"
     />
 
     <UModal
@@ -555,7 +612,7 @@ const toast = useToast()
 
 const { data: character, error } = useFetch<Character>(`${api.base}/${id}`, { ...api.options, key: `character-${id}` })
 
-// Sections de la fiche, choisies dans la liste déroulante. Combat, Aptitudes, Inventaire et Infos diverses
+// Sections de la fiche, choisies dans la liste déroulante. Combat, Aptitudes et Infos diverses
 // sont des emplacements vides, à remplir plus tard.
 const sections = [
   { label: 'Caractéristiques', value: 'abilities', icon: 'i-lucide-shield' },
@@ -614,6 +671,44 @@ async function saveSpells(ids: string[]) {
     spellPickerError.value = 'Enregistrement impossible, réessayez.'
   } finally {
     savingSpells.value = false
+  }
+}
+
+// Inventaire : noms et types repris du compendium (à défaut, l'identifiant), triés par nom
+const { data: itemList, status: itemsStatus, error: itemsError } = useItemList()
+
+const inventory = computed(() => {
+  const known = new Map(itemList.value?.items.map(item => [item.id, item]))
+  return (character.value?.Items ?? [])
+    .map(({ Id, Quantity }) => ({ id: Id, name: known.get(Id)?.Name ?? Id, type: known.get(Id)?.Type, quantity: Quantity }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+})
+
+// Ajout d'objets (popup)
+const itemPickerOpen = ref(false)
+const savingItems = ref(false)
+const itemPickerError = ref('')
+
+function openItemPicker() {
+  itemPickerError.value = ''
+  itemPickerOpen.value = true
+}
+
+// Les quantités ajoutées se cumulent avec celles déjà possédées
+async function addItems(added: InventoryItem[]) {
+  const quantities = new Map(character.value?.Items?.map(item => [item.Id, item.Quantity]))
+  for (const { Id, Quantity } of added) {
+    quantities.set(Id, Math.min(maxItemQuantity, (quantities.get(Id) ?? 0) + Quantity))
+  }
+  savingItems.value = true
+  itemPickerError.value = ''
+  try {
+    character.value = await api.update(id, { Items: [...quantities].map(([Id, Quantity]) => ({ Id, Quantity })) })
+    itemPickerOpen.value = false
+  } catch {
+    itemPickerError.value = 'Enregistrement impossible, réessayez.'
+  } finally {
+    savingItems.value = false
   }
 }
 

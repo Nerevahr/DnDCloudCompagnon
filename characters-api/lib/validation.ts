@@ -6,6 +6,12 @@ export const ABILITIES = ["Strength", "Dexterity", "Constitution", "Intelligence
 export const SPELL_LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 export const HIT_POINT_FIELDS = ["Current", "Max", "Temporary"] as const;
 
+// Une ligne d'inventaire : un objet du compendium (slug) et le nombre d'exemplaires possédés
+export interface InventoryItem {
+    Id: string;
+    Quantity: number;
+}
+
 export interface CharacterData {
     Name: string;
     // Classes du personnage, chacune avec son propre niveau et sa sous-classe. Le niveau d'aventurier
@@ -19,7 +25,7 @@ export interface CharacterData {
     Notes: string;
     // Pièces d'or, avec au plus 2 décimales (les centièmes sont des pièces d'argent et de cuivre)
     Gold: number;
-    // Identifiants (slugs) de ressources du compendium : sorts, dons, objets
+    // Identifiants (slugs) de ressources du compendium : sorts, dons
     // Compétences maîtrisées / avec expertise (clés de SKILL_ABILITIES, ex: "Survival")
     SkillProficiencies: string[];
     SkillExpertise: string[];
@@ -27,7 +33,7 @@ export interface CharacterData {
     // Emplacements de sorts dépensés par niveau de sort ("1" à "9") ; absent = aucun dépensé
     SpellSlotsUsed: Partial<Record<typeof SPELL_LEVELS[number], number>>;
     Feats: string[];
-    Items: string[];
+    Items: InventoryItem[];
 }
 
 // Mise à jour partielle : chaque champ est optionnel, y compris à l'intérieur de Abilities / HitPoints
@@ -79,9 +85,12 @@ const ABILITY_RANGE = { min: 1, max: 30 };
 const MAX_GOLD = 999_999_999.99;
 const SPELL_SLOTS_USED_RANGE = { min: 0, max: 4 };
 const HIT_POINT_RANGE = { min: 0, max: 9999 };
-const ID_LIST_FIELDS = ["Spells", "Feats", "Items"] as const;
+const ID_LIST_FIELDS = ["Spells", "Feats"] as const;
 const MAX_IDS = 500;
 const MAX_ID_LENGTH = 100;
+const ITEM_QUANTITY_RANGE = { min: 1, max: 999 };
+
+const isId = (id: unknown): id is string => typeof id === "string" && id.length > 0 && id.length <= MAX_ID_LENGTH;
 
 const isPlainObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value);
@@ -171,6 +180,25 @@ const validateClasses = (value: unknown, errors: string[]): CharacterClass[] | u
     return classes;
 };
 
+// Valide l'inventaire : une seule ligne par objet, avec sa quantité
+const validateItems = (value: unknown, errors: string[]): InventoryItem[] | undefined => {
+    const valid = Array.isArray(value)
+        && value.length <= MAX_IDS
+        && value.every((entry) => isPlainObject(entry)
+            && Object.keys(entry).every((key) => key === "Id" || key === "Quantity")
+            && isId(entry.Id)
+            && Number.isInteger(entry.Quantity)
+            && (entry.Quantity as number) >= ITEM_QUANTITY_RANGE.min
+            && (entry.Quantity as number) <= ITEM_QUANTITY_RANGE.max)
+        && new Set(value.map((entry) => entry.Id)).size === value.length;
+
+    if (!valid) {
+        errors.push(`"Items" doit être une liste d'au plus ${MAX_IDS} objets distincts { Id, Quantity }, avec une quantité entre ${ITEM_QUANTITY_RANGE.min} et ${ITEM_QUANTITY_RANGE.max}`);
+        return undefined;
+    }
+    return value as InventoryItem[];
+};
+
 // Valide un corps de requête partiel : tout champ présent doit être valide, tout champ inconnu est refusé
 export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> => {
     if (!isPlainObject(body)) {
@@ -211,6 +239,9 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
             } else {
                 errors.push(`"Gold" doit être un nombre entre 0 et ${MAX_GOLD} avec au plus 2 décimales`);
             }
+        } else if (key === "Items") {
+            const items = validateItems(value, errors);
+            if (items) patch[key] = items;
         } else if (key === "SpellSlotsUsed") {
             const used = validateNumberGroup(key, value, SPELL_LEVELS, SPELL_SLOTS_USED_RANGE, errors);
             if (used) patch[key] = used;
@@ -224,7 +255,7 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
         } else if ((ID_LIST_FIELDS as readonly string[]).includes(key)) {
             const valid = Array.isArray(value)
                 && value.length <= MAX_IDS
-                && value.every((id) => typeof id === "string" && id.length > 0 && id.length <= MAX_ID_LENGTH);
+                && value.every(isId);
             if (valid) {
                 patch[key] = [...new Set(value as string[])];
             } else {

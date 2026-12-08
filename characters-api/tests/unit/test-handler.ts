@@ -36,6 +36,34 @@ describe('Characters API', function () {
         ddbMock.reset();
     });
 
+    describe('inventory', () => {
+        it('saves item quantities', async () => {
+            const Items = [{ Id: 'bouclier', Quantity: 2 }];
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { SK: 'CHARACTER#abc', Name: 'Aria', Items } });
+
+            const result = await lambdaHandler(buildEvent('PATCH', { id: 'abc', body: { Items } }));
+
+            expect(result.statusCode).to.equal(200);
+            expect(parse(result).Items).to.deep.equal(Items);
+        });
+
+        it('rejects invalid or duplicated entries', async () => {
+            for (const Items of [['bouclier'], [{ Id: 'a', Quantity: 0 }], [{ Id: 'a', Quantity: 1 }, { Id: 'a', Quantity: 2 }]]) {
+                const result = await lambdaHandler(buildEvent('PATCH', { id: 'abc', body: { Items } }));
+                expect(result.statusCode).to.equal(400);
+            }
+            expect(ddbMock.calls()).to.have.length(0);
+        });
+
+        it('reads a legacy id list as one of each', async () => {
+            ddbMock.on(GetCommand).resolves({ Item: { SK: 'CHARACTER#abc', Name: 'Aria', Items: ['bouclier'] } });
+
+            const result = await lambdaHandler(buildEvent('GET', { id: 'abc' }));
+
+            expect(parse(result).Items).to.deep.equal([{ Id: 'bouclier', Quantity: 1 }]);
+        });
+    });
+
     it('rejects requests without an authenticated user', async () => {
         const result = await lambdaHandler(buildEvent('GET', { sub: null }));
 

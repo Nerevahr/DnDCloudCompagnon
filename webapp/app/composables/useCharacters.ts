@@ -112,6 +112,30 @@ export interface Character extends CharacterSummary {
   Skills?: SkillStat[]
   // Identifiants (slugs) de sorts du compendium
   Spells: string[]
+  // Inventaire : objets du compendium et leur quantité
+  Items?: InventoryItem[]
+}
+
+export interface InventoryItem {
+  Id: string
+  Quantity: number
+}
+
+export const maxItemQuantity = 999
+
+export interface ItemSummary {
+  id: string
+  Name: string
+  Type: string
+}
+
+// Liste des objets du compendium, triée par nom
+export function useItemList() {
+  const apiOptions = useApiFetchOptions()
+  return useLazyFetch<{ items: ItemSummary[] }>(
+    `${useRuntimeConfig().public.apiBase}/api/v1/items`,
+    { ...apiOptions, query: { sort: 'name' }, key: 'inventory-items' }
+  )
 }
 
 export interface SpellSummary {

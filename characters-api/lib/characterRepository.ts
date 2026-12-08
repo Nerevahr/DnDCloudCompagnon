@@ -13,9 +13,13 @@ const keyOf = (ownerId: string, id: string) => ({ PK: `${USER_PREFIX}${ownerId}`
 
 // Les anciens enregistrements (champs Class / Subclass / Level) sont présentés comme une classe unique ;
 // le niveau d'aventurier `Level` est toujours calculé d'après les classes (voir withClasses)
+// Les objets enregistrés avant les quantités (simple liste d'identifiants) comptent pour un exemplaire
 const toCharacter = ({ PK, SK, ...character }: Record<string, unknown>) => ({
     id: (SK as string).slice(CHARACTER_PREFIX.length),
-    ...withClasses(character)
+    ...withClasses(character),
+    ...(Array.isArray(character.Items) && {
+        Items: character.Items.map((item) => (typeof item === "string" ? { Id: item, Quantity: 1 } : item))
+    })
 });
 
 const isConditionalCheckFailed = (error: unknown) => (error as Error)?.name === "ConditionalCheckFailedException";

@@ -129,7 +129,7 @@ Unlike the compendium APIs, `characters-api` is read/write. Every route requires
 | PATCH | `/api/v1/characters/{id}` | Partial update; nested objects merge (`{"HitPoints": {"Current": 5}}` leaves `Max` untouched) |
 | DELETE | `/api/v1/characters/{id}` | Delete → 204 |
 
-Fields: `Name`, `Classes`, `Species`, `Background`, `Notes`, `ArmorClass`, `Abilities` (`Strength`…`Charisma`, 1-30), `HitPoints` (`Current`, `Max`, `Temporary`), and `Spells` / `Feats` / `Items` (lists of compendium ids). Unknown fields are rejected with a 400.
+Fields: `Name`, `Classes`, `Species`, `Background`, `Notes`, `ArmorClass`, `Abilities` (`Strength`…`Charisma`, 1-30), `HitPoints` (`Current`, `Max`, `Temporary`), `Spells` / `Feats` (lists of compendium ids) and `Items` (inventory: list of `{ Id, Quantity }`, quantity 1-999). Unknown fields are rejected with a 400.
 
 `Classes` is a list of 1 to 12 class objects, `{ "Name": "Magicien", "Subclass": "", "Level": 3 }`: each class carries its own `Level` (1-20) and its own optional `Subclass`, and a character can have several (multiclassing, at most once per class). The first class is the starting class. The character's *adventurer level* is the sum of the class levels (20 at most); it is returned as `Level` on every response (list included) but is derived on every read and never stored, so it cannot be sent: `Class`, `Subclass` and `Level` are no longer accepted. PATCH replaces the whole `Classes` list. Characters stored before multiclassing (with `Class`, `Subclass` and `Level` fields) are read as a single class, and those fields are removed the first time `Classes` is saved.
 
