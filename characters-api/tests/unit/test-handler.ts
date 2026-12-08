@@ -55,12 +55,61 @@ describe('Characters API', function () {
             expect(ddbMock.calls()).to.have.length(0);
         });
 
+        it('replaces the equipment as a whole', async () => {
+            const Equipment = { Armor: 'chemise-de-maille', OffHand: 'bouclier' };
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { SK: 'CHARACTER#abc', Name: 'Aria', Equipment } });
+
+            const result = await lambdaHandler(buildEvent('PATCH', { id: 'abc', body: { Equipment } }));
+
+            expect(result.statusCode).to.equal(200);
+            expect(ddbMock.commandCalls(UpdateCommand)[0].args[0].input.ExpressionAttributeValues).to.deep.include({ ':Equipment': Equipment });
+        });
+
+        it('rejects unknown slots and invalid ids', async () => {
+            for (const Equipment of [[], { Head: 'casque' }, { Armor: '' }, { MainHand: 3 }]) {
+                const result = await lambdaHandler(buildEvent('PATCH', { id: 'abc', body: { Equipment } }));
+                expect(result.statusCode).to.equal(400);
+            }
+            expect(ddbMock.calls()).to.have.length(0);
+        });
+
         it('reads a legacy id list as one of each', async () => {
             ddbMock.on(GetCommand).resolves({ Item: { SK: 'CHARACTER#abc', Name: 'Aria', Items: ['bouclier'] } });
 
             const result = await lambdaHandler(buildEvent('GET', { id: 'abc' }));
 
             expect(parse(result).Items).to.deep.equal([{ Id: 'bouclier', Quantity: 1 }]);
+        });
+    });
+
+    describe('armor class', () => {
+        const items: Record<string, object> = {
+            maille: { Type: 'Armure', ArmorCategory: 'Intermédiaire', BaseArmorClass: 13 },
+            harnois: { Type: 'Armure', ArmorCategory: 'Lourde', BaseArmorClass: 18 },
+            cuir: { Type: 'Armure', ArmorCategory: 'Légère', BaseArmorClass: 11 },
+            bouclier: { Type: 'Bouclier' }
+        };
+        const armorClass = async (Equipment: object, Class = 'Guerrier', Dexterity = 16) => {
+            ddbMock.on(GetCommand).callsFake(({ Key }) => ({
+                Item: Key.SK === 'METADATA'
+                    ? items[Key.PK.slice('ITEM#'.length)]
+                    : { SK: 'CHARACTER#abc', Classes: [{ Name: Class, Subclass: '', Level: 1 }], ArmorClass: 30, Equipment,
+                        Abilities: { Strength: 10, Dexterity, Constitution: 14, Intelligence: 10, Wisdom: 18, Charisma: 10 } }
+            }));
+            return parse(await lambdaHandler(buildEvent('GET', { id: 'abc' }))).ArmorClass;
+        };
+
+        it('follows the equipped armor and shield', async () => {
+            expect(await armorClass({})).to.equal(13);
+            expect(await armorClass({ Armor: 'cuir' })).to.equal(14);
+            expect(await armorClass({ Armor: 'maille', OffHand: 'bouclier' })).to.equal(17);
+            expect(await armorClass({ Armor: 'harnois' }, 'Guerrier', 8)).to.equal(18);
+        });
+
+        it('applies unarmored defense', async () => {
+            expect(await armorClass({}, 'Barbare')).to.equal(15);
+            expect(await armorClass({}, 'Moine')).to.equal(17);
+            expect(await armorClass({ OffHand: 'bouclier' }, 'Moine')).to.equal(15);
         });
     });
 

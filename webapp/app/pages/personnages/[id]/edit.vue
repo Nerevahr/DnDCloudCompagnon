@@ -95,13 +95,6 @@
               :max="9999"
             />
           </UFormField>
-          <UFormField label="Classe d'armure">
-            <UInputNumber
-              v-model="form.ArmorClass"
-              :min="0"
-              :max="40"
-            />
-          </UFormField>
         </div>
       </UCard>
 
@@ -274,10 +267,10 @@ async function save() {
   if (!form.value) return
   saving.value = true
   saveError.value = ''
-  const { Name, Classes, Species, Background, ArmorClass, Abilities, HitPoints, Notes, SkillProficiencies, SkillExpertise } = form.value
+  const { Name, Classes, Species, Background, Abilities, HitPoints, Notes, SkillProficiencies, SkillExpertise } = form.value
   try {
     const updated = await api.update(id, {
-      Name, Classes: Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })), Species: Species ?? '', Background, ArmorClass, Abilities, HitPoints, Notes,
+      Name, Classes: Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })), Species: Species ?? '', Background, Abilities, HitPoints, Notes,
       SkillProficiencies, SkillExpertise
     })
     data.value = updated

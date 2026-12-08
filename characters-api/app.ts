@@ -9,6 +9,7 @@ import {
     errorResponse,
     getUserId
 } from "@dndcloud/core";
+import { computeArmorClass } from "./lib/armorClass";
 import { createCharacter, deleteCharacter, getCharacter, listCharacters, updateCharacter } from "./lib/characterRepository";
 import { buildCharacterSelfLink } from "./lib/links";
 import { proficiencyBonus } from "./lib/proficiency";
@@ -45,14 +46,16 @@ export const lambdaHandler = async (event: Event): Promise<Result> => {
 
 // Représentation d'un personnage dans les réponses : champs stockés + valeurs dérivées (niveau d'aventurier, bonus de maîtrise,
 // statistiques d'incantation, bonus des compétences et des jets de sauvegarde) calculées à chaque lecture + lien self
-const present = (event: Event, character: { id: string } & Record<string, unknown>) => {
+const present = async (event: Event, character: { id: string } & Record<string, unknown>) => {
     // Level est le niveau d'aventurier, somme des niveaux des classes (voir withClasses)
-    const { Level, Classes, Abilities, SkillProficiencies, SkillExpertise } = character as Partial<CharacterData> & { Level?: number };
+    const { Level, Classes, Abilities, SkillProficiencies, SkillExpertise, Equipment } = character as Partial<CharacterData> & { Level?: number };
     const hasClasses = typeof Level === "number" && Array.isArray(Classes) && Classes.length > 0;
     const spellcasting = hasClasses && Abilities ? computeSpellcasting(Classes, Abilities, Level) : undefined;
 
     return {
         ...character,
+        // Remplace la valeur éventuellement stockée : la CA découle de l'équipement
+        ...(Abilities && { ArmorClass: await computeArmorClass(Classes ?? [], Abilities, Equipment ?? {}) }),
         ...(typeof Level === "number" && { ProficiencyBonus: proficiencyBonus(Level) }),
         ...(hasClasses && Abilities && { SavingThrows: computeSavingThrows(Classes, Abilities, Level) }),
         ...(spellcasting && { Spellcasting: spellcasting }),
@@ -96,7 +99,7 @@ const get = async (event: Event, ownerId: string, characterId: string): Promise<
             return notFoundResponse(`Aucun personnage trouvé pour l'identifiant "${characterId}"`);
         }
 
-        return successResponse(present(event, character));
+        return successResponse(await present(event, character));
     } catch (error) {
         console.error("Erreur lors de la lecture de DynamoDB:", error);
         return errorResponse("Impossible de récupérer le personnage", error as Error);
@@ -111,7 +114,7 @@ const create = async (event: Event, ownerId: string): Promise<Result> => {
 
     try {
         const character = await createCharacter(ownerId, validation.value);
-        const body = present(event, character);
+        const body = await present(event, character);
 
         return createdResponse(body, body._self);
     } catch (error) {
@@ -136,7 +139,7 @@ const update = async (event: Event, ownerId: string, characterId: string): Promi
             return notFoundResponse(`Aucun personnage trouvé pour l'identifiant "${characterId}"`);
         }
 
-        return successResponse(present(event, character));
+        return successResponse(await present(event, character));
     } catch (error) {
         console.error("Erreur lors de l'écriture dans DynamoDB:", error);
         return errorResponse("Impossible de modifier le personnage", error as Error);

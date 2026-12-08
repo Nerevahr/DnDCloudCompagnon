@@ -12,6 +12,10 @@ export interface InventoryItem {
     Quantity: number;
 }
 
+// Emplacements d'équipement : l'identifiant d'un objet par emplacement, absent = emplacement vide
+export const EQUIPMENT_SLOTS = ["Armor", "MainHand", "OffHand"] as const;
+export type Equipment = Partial<Record<typeof EQUIPMENT_SLOTS[number], string>>;
+
 export interface CharacterData {
     Name: string;
     // Classes du personnage, chacune avec son propre niveau et sa sous-classe. Le niveau d'aventurier
@@ -34,6 +38,9 @@ export interface CharacterData {
     SpellSlotsUsed: Partial<Record<typeof SPELL_LEVELS[number], number>>;
     Feats: string[];
     Items: InventoryItem[];
+    // Toujours remplacé en entier lors d'une modification. Le type des objets (armure, arme, bouclier)
+    // est filtré par le client : cette API ne lit pas le compendium.
+    Equipment: Equipment;
 }
 
 // Mise à jour partielle : chaque champ est optionnel, y compris à l'intérieur de Abilities / HitPoints
@@ -56,7 +63,8 @@ export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Classes"> = {
     Spells: [],
     SpellSlotsUsed: {},
     Feats: [],
-    Items: []
+    Items: [],
+    Equipment: {}
 };
 
 const STRING_FIELDS = {
@@ -199,6 +207,18 @@ const validateItems = (value: unknown, errors: string[]): InventoryItem[] | unde
     return value as InventoryItem[];
 };
 
+// Valide l'équipement : seuls les emplacements connus, chacun avec l'identifiant d'un objet
+const validateEquipment = (value: unknown, errors: string[]): Equipment | undefined => {
+    const valid = isPlainObject(value)
+        && Object.entries(value).every(([slot, id]) => (EQUIPMENT_SLOTS as readonly string[]).includes(slot) && isId(id));
+
+    if (!valid) {
+        errors.push(`"Equipment" doit être un objet associant un emplacement (${EQUIPMENT_SLOTS.join(", ")}) à l'identifiant d'un objet`);
+        return undefined;
+    }
+    return value as Equipment;
+};
+
 // Valide un corps de requête partiel : tout champ présent doit être valide, tout champ inconnu est refusé
 export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> => {
     if (!isPlainObject(body)) {
@@ -242,6 +262,9 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
         } else if (key === "Items") {
             const items = validateItems(value, errors);
             if (items) patch[key] = items;
+        } else if (key === "Equipment") {
+            const equipment = validateEquipment(value, errors);
+            if (equipment) patch[key] = equipment;
         } else if (key === "SpellSlotsUsed") {
             const used = validateNumberGroup(key, value, SPELL_LEVELS, SPELL_SLOTS_USED_RANGE, errors);
             if (used) patch[key] = used;

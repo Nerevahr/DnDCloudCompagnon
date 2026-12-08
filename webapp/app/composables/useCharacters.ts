@@ -114,6 +114,8 @@ export interface Character extends CharacterSummary {
   Spells: string[]
   // Inventaire : objets du compendium et leur quantité
   Items?: InventoryItem[]
+  // Objets de l'inventaire portés par le personnage
+  Equipment?: Equipment
 }
 
 export interface InventoryItem {
@@ -122,6 +124,16 @@ export interface InventoryItem {
 }
 
 export const maxItemQuantity = 999
+
+export type EquipmentSlot = 'Armor' | 'MainHand' | 'OffHand'
+export type Equipment = Partial<Record<EquipmentSlot, string>>
+
+// Emplacements d'équipement et types d'objets du compendium que chacun accepte
+export const equipmentSlots: { key: EquipmentSlot, label: string, icon: string, types: string[] }[] = [
+  { key: 'Armor', label: 'Armure', icon: 'i-lucide-shirt', types: ['Armure'] },
+  { key: 'MainHand', label: 'Main dominante', icon: 'i-lucide-sword', types: ['Arme'] },
+  { key: 'OffHand', label: 'Autre main', icon: 'i-lucide-shield', types: ['Arme', 'Bouclier'] }
+]
 
 export interface ItemSummary {
   id: string

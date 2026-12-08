@@ -336,6 +336,28 @@
           </div>
         </button>
 
+        <section class="mt-4 rounded-lg border border-default p-4">
+          <h2 class="mb-3 font-semibold">
+            Équipement
+          </h2>
+          <div class="grid gap-3 sm:grid-cols-3">
+            <UFormField
+              v-for="slot in equipmentFields"
+              :key="slot.key"
+              :label="slot.label"
+            >
+              <USelect
+                :model-value="slot.value"
+                :items="slot.options"
+                :icon="slot.icon"
+                :disabled="savingEquipment || slot.options.length === 1"
+                class="w-full"
+                @update:model-value="equip(slot.key, $event)"
+              />
+            </UFormField>
+          </div>
+        </section>
+
         <UButton
           icon="i-lucide-plus"
           color="neutral"
@@ -683,6 +705,37 @@ const inventory = computed(() => {
     .map(({ Id, Quantity }) => ({ id: Id, name: known.get(Id)?.Name ?? Id, type: known.get(Id)?.Type, quantity: Quantity }))
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 })
+
+// Équipement : chaque emplacement propose les objets de l'inventaire du bon type.
+// Un même objet ne peut occuper les deux mains que s'il est possédé en deux exemplaires.
+const noItem = 'none'
+const equipmentFields = computed(() => {
+  const equipment = character.value?.Equipment ?? {}
+  return equipmentSlots.map((slot) => {
+    const options = inventory.value
+      .filter((item) => {
+        const used = equipmentSlots.filter(other => other.key !== slot.key && equipment[other.key] === item.id).length
+        return item.type && slot.types.includes(item.type) && item.quantity > used
+      })
+      .map(item => ({ label: item.name, value: item.id }))
+    return { ...slot, value: equipment[slot.key] ?? noItem, options: [{ label: 'Aucun', value: noItem }, ...options] }
+  })
+})
+
+const savingEquipment = ref(false)
+
+async function equip(slot: EquipmentSlot, itemId: string) {
+  const equipment: Equipment = { ...character.value?.Equipment, [slot]: itemId }
+  if (itemId === noItem) delete equipment[slot]
+  savingEquipment.value = true
+  try {
+    character.value = await api.update(id, { Equipment: equipment })
+  } catch {
+    toast.add({ title: 'Enregistrement impossible, réessayez.', color: 'error' })
+  } finally {
+    savingEquipment.value = false
+  }
+}
 
 // Ajout d'objets (popup)
 const itemPickerOpen = ref(false)
