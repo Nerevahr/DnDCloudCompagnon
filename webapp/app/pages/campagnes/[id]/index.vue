@@ -108,7 +108,9 @@
           >
             <button
               type="button"
-              class="flex w-full items-center justify-between gap-4 rounded-lg border border-default p-3 text-left transition-colors hover:bg-elevated disabled:opacity-50"
+              class="flex w-full items-center justify-between gap-4 rounded-lg border p-3 text-left transition-colors hover:bg-elevated disabled:opacity-50"
+              :class="character.id === myCharacterId ? 'border-primary bg-primary/10' : 'border-default'"
+              :aria-pressed="character.id === myCharacterId"
               :disabled="choosing"
               @click="choose(character.id)"
             >
@@ -119,6 +121,7 @@
                 </span>
               </span>
               <UIcon
+                v-if="character.id === myCharacterId"
                 name="i-lucide-check"
                 class="size-5 shrink-0 text-primary"
               />
@@ -346,6 +349,7 @@ const isGm = computed(() => campaign.value?.Role === 'GM')
 // Le MJ en premier, puis les joueurs dans l'ordre d'arrivée
 const members = computed(() => [...(campaign.value?.Members ?? [])].sort((a, b) =>
   Number(b.Role === 'GM') - Number(a.Role === 'GM') || a.JoinedAt.localeCompare(b.JoinedAt)))
+const myCharacterId = computed(() => campaign.value?.Members.find(member => member.IsMe)?.CharacterId)
 // Personnages de l'utilisateur, chargés seulement quand il doit en choisir un
 const changingCharacter = ref(false)
 const needsList = computed(() => !!campaign.value?.NeedsCharacter || changingCharacter.value)
