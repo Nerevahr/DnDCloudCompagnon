@@ -13,6 +13,15 @@ interface Item {
     damageType: string | null;
     armorCategory: string | null;
     baseArmorClass: number | null;
+    // Propres aux armures et boucliers ; poids en kg, coût en pièces d'or
+    strengthRequirement?: number;
+    stealthDisadvantage?: boolean;
+    maxDexterityBonus?: number;
+    armorClassBonus?: number;
+    weight?: number;
+    cost?: number;
+    donTime?: string;
+    doffTime?: string;
 }
 
 interface ItemRecord {
@@ -26,6 +35,14 @@ interface ItemRecord {
     DamageType?: string;
     ArmorCategory?: string;
     BaseArmorClass?: number;
+    StrengthRequirement?: number;
+    StealthDisadvantage?: boolean;
+    MaxDexterityBonus?: number;
+    ArmorClassBonus?: number;
+    Weight?: number;
+    Cost?: number;
+    DonTime?: string;
+    DoffTime?: string;
 }
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -73,6 +90,14 @@ function toItem(item: Item): ItemRecord {
     if (item.damageType) record.DamageType = item.damageType;
     if (item.armorCategory) record.ArmorCategory = item.armorCategory;
     if (item.baseArmorClass != null) record.BaseArmorClass = item.baseArmorClass;
+    if (item.strengthRequirement != null) record.StrengthRequirement = item.strengthRequirement;
+    if (item.stealthDisadvantage != null) record.StealthDisadvantage = item.stealthDisadvantage;
+    if (item.maxDexterityBonus != null) record.MaxDexterityBonus = item.maxDexterityBonus;
+    if (item.armorClassBonus != null) record.ArmorClassBonus = item.armorClassBonus;
+    if (item.weight != null) record.Weight = item.weight;
+    if (item.cost != null) record.Cost = item.cost;
+    if (item.donTime != null) record.DonTime = item.donTime;
+    if (item.doffTime != null) record.DoffTime = item.doffTime;
 
     return record;
 }

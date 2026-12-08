@@ -5,6 +5,7 @@ import { SKILL_KEYS } from "./skills";
 export const ABILITIES = ["Strength", "Dexterity", "Constitution", "Intelligence", "Wisdom", "Charisma"] as const;
 export const SPELL_LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 export const HIT_POINT_FIELDS = ["Current", "Max", "Temporary"] as const;
+export const DEATH_SAVE_FIELDS = ["Successes", "Failures"] as const;
 
 // Une ligne d'inventaire : un objet du compendium (slug) et le nombre d'exemplaires possédés
 export interface InventoryItem {
@@ -25,6 +26,8 @@ export interface CharacterData {
     Background: string;
     Abilities: Record<typeof ABILITIES[number], number>;
     HitPoints: Record<typeof HIT_POINT_FIELDS[number], number>;
+    // Jets de sauvegarde contre la mort, toujours remplacés en entier ; remis à zéro quand les PV remontent
+    DeathSaves: Record<typeof DEATH_SAVE_FIELDS[number], number>;
     ArmorClass: number;
     Notes: string;
     // Pièces d'or, avec au plus 2 décimales (les centièmes sont des pièces d'argent et de cuivre)
@@ -55,6 +58,7 @@ export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Classes"> = {
     Background: "",
     Abilities: { Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 10, Wisdom: 10, Charisma: 10 },
     HitPoints: { Current: 0, Max: 0, Temporary: 0 },
+    DeathSaves: { Successes: 0, Failures: 0 },
     ArmorClass: 10,
     Notes: "",
     Gold: 0,
@@ -93,6 +97,7 @@ const ABILITY_RANGE = { min: 1, max: 30 };
 const MAX_GOLD = 999_999_999.99;
 const SPELL_SLOTS_USED_RANGE = { min: 0, max: 4 };
 const HIT_POINT_RANGE = { min: 0, max: 9999 };
+const DEATH_SAVE_RANGE = { min: 0, max: 3 };
 const ID_LIST_FIELDS = ["Spells", "Feats"] as const;
 const MAX_IDS = 500;
 const MAX_ID_LENGTH = 100;
@@ -250,6 +255,9 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
         } else if (key === "HitPoints") {
             const hitPoints = validateNumberGroup(key, value, HIT_POINT_FIELDS, HIT_POINT_RANGE, errors);
             if (hitPoints) patch[key] = hitPoints;
+        } else if (key === "DeathSaves") {
+            const deathSaves = validateNumberGroup(key, value, DEATH_SAVE_FIELDS, DEATH_SAVE_RANGE, errors);
+            if (deathSaves) patch[key] = { ...DEFAULT_CHARACTER.DeathSaves, ...deathSaves };
         } else if (key === "Gold") {
             // Tolérance aux erreurs de flottants (ex: 0.1 + 0.2) avant de vérifier qu'il n'y a pas plus de 2 décimales
             const cents = typeof value === "number" ? value * 100 : NaN;

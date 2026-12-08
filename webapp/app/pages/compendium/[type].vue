@@ -47,15 +47,31 @@
       />
       Chargement...
     </div>
-    <div v-else>
-      <UTable
-        v-model:global-filter="search"
-        :data="filteredRows"
-        :columns="columns"
-        :meta="tableMeta"
-        class="rounded-lg border border-default"
-        @select="onSelect"
-      />
+    <div
+      v-else
+      class="space-y-6"
+    >
+      <section
+        v-for="section in tableSections"
+        :key="`${resource.slug}-${section.label}`"
+      >
+        <h2
+          v-if="section.label"
+          class="mb-2 text-lg font-semibold"
+        >
+          {{ section.label }}
+        </h2>
+        <!-- Largeurs fixes entre sections pour que les colonnes restent alignées d'un tableau à l'autre -->
+        <UTable
+          v-model:global-filter="search"
+          :data="section.rows"
+          :columns="columns"
+          :meta="tableMeta"
+          :ui="resource.sections ? { base: 'table-fixed' } : undefined"
+          class="rounded-lg border border-default"
+          @select="onSelect"
+        />
+      </section>
     </div>
 
     <!-- Volet de détail : occupe toute la hauteur du body et glisse depuis la droite -->
@@ -171,6 +187,21 @@ const filteredRows = computed(() =>
     })
   )
 )
+
+// La recherche est aussi appliquée ici pour masquer les sections qu'elle vide
+const tableSections = computed(() => {
+  const sections = resource.value?.sections
+  if (!sections) return [{ label: '', rows: filteredRows.value }]
+  const query = search.value.toLowerCase()
+  return sections
+    .map(({ label, match }) => ({
+      label,
+      rows: filteredRows.value.filter(row =>
+        match(row) && Object.values(row).some(v => String(v).toLowerCase().includes(query))
+      )
+    }))
+    .filter(section => section.rows.length)
+})
 
 const selected = ref<Record<string, unknown>>()
 

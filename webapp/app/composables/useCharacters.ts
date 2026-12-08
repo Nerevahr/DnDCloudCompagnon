@@ -84,6 +84,8 @@ export interface CharacterSummary {
 export interface Character extends CharacterSummary {
   Background: string
   ArmorClass: number
+  // Jets de sauvegarde contre la mort (absent sur les personnages créés avant l'ajout du champ)
+  DeathSaves?: { Successes: number, Failures: number }
   Abilities: Record<typeof abilities[number]['key'], number>
   Notes: string
   // Pièces d'or, avec 2 décimales (absent sur les personnages créés avant l'ajout du champ)

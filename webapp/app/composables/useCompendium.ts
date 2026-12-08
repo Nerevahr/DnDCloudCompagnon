@@ -28,6 +28,8 @@ export interface ResourceType {
   // Tri demandé à l'API (?sort=...)
   sort: string
   columns: ResourceColumn[]
+  // Découpe le tableau en sections, dans cet ordre ; les sections vides ne sont pas affichées
+  sections?: { label: string, match: (row: Record<string, unknown>) => boolean }[]
   // Champs affichés dans le panneau de détail (hors Name et Description)
   detailFields: ResourceColumn[]
   // Champs affichés après la description (ex: améliorations d'un sort)
@@ -113,9 +115,13 @@ export const resourceTypes: ResourceType[] = [
     sort: 'name',
     columns: [
       { key: 'Name', label: 'Nom' },
-      { key: 'Type', label: 'Type' },
-      { key: 'ArmorCategory', label: 'Catégorie' },
       { key: 'BaseArmorClass', label: 'CA' }
+    ],
+    sections: [
+      { label: 'Armures légères', match: row => row.ArmorCategory === 'Légère' },
+      { label: 'Armures intermédiaires', match: row => row.ArmorCategory === 'Intermédiaire' },
+      { label: 'Armures lourdes', match: row => row.ArmorCategory === 'Lourde' },
+      { label: 'Boucliers', match: row => row.Type === 'Bouclier' }
     ],
     detailFields: [
       { key: 'Type', label: 'Type' },
@@ -165,5 +171,7 @@ export function formatRow(row: Record<string, unknown>): Record<string, unknown>
       formatted[key] = value ?? ''
     }
   }
+  // Un bouclier n'a pas de CA de base mais un bonus, affiché dans la même colonne
+  if (row.ArmorClassBonus) formatted.BaseArmorClass = `+${row.ArmorClassBonus}`
   return formatted
 }

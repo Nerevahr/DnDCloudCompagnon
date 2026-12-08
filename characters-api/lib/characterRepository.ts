@@ -92,7 +92,12 @@ export const updateCharacter = async (ownerId: string, id: string, patch: Charac
         assignments.push(`${path.map((segment) => `#${segment}`).join(".")} = ${placeholder}`);
     };
 
-    for (const [field, value] of Object.entries(patch)) {
+    // Un personnage qui récupère des PV repart avec des jets contre la mort vierges
+    const changes: CharacterPatch = (patch.HitPoints?.Current ?? 0) > 0
+        ? { ...patch, DeathSaves: { Successes: 0, Failures: 0 } }
+        : patch;
+
+    for (const [field, value] of Object.entries(changes)) {
         if (field === "Classes") {
             assign([field], value);
             // Les champs d'avant le multiclassage ne doivent pas survivre à côté de la liste des classes

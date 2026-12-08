@@ -16,7 +16,8 @@ export const scanItems = async (typeFilters: string[]) => {
         TableName: tableName,
         FilterExpression: "begins_with(PK, :prefix) AND SK = :metadata",
         ProjectionExpression:
-            "PK, #pName, #pType, WeaponType, DamageDice, DamageType, ArmorCategory, BaseArmorClass",
+            "PK, #pName, #pType, WeaponType, DamageDice, DamageType, ArmorCategory, BaseArmorClass, " +
+            "StrengthRequirement, StealthDisadvantage, MaxDexterityBonus, ArmorClassBonus, Weight, Cost, DonTime, DoffTime",
         ExpressionAttributeValues: {
             ":prefix": ITEM_ID_PREFIX,
             ":metadata": "METADATA"

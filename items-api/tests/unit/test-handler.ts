@@ -90,7 +90,8 @@ describe('Tests index', function () {
         expect(scanCalls).to.have.lengthOf(1);
         const { input } = scanCalls[0].args[0];
         expect(input.ProjectionExpression).to.equal(
-            'PK, #pName, #pType, WeaponType, DamageDice, DamageType, ArmorCategory, BaseArmorClass'
+            'PK, #pName, #pType, WeaponType, DamageDice, DamageType, ArmorCategory, BaseArmorClass, ' +
+            'StrengthRequirement, StealthDisadvantage, MaxDexterityBonus, ArmorClassBonus, Weight, Cost, DonTime, DoffTime'
         );
         expect(input.ExpressionAttributeNames).to.deep.include({
             '#pName': 'Name',

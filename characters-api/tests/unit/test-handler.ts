@@ -471,6 +471,20 @@ describe('Characters API', function () {
     });
 
     describe('PATCH /characters/{id}', () => {
+        it('stores death saves and resets them when hit points come back', async () => {
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria' } });
+            const patch = (body: Record<string, unknown>) => lambdaHandler(buildEvent('PATCH', { id: 'abc', body }));
+            const sent = (call: number) => ddbMock.commandCalls(UpdateCommand)[call].args[0].input.ExpressionAttributeValues!;
+
+            await patch({ DeathSaves: { Successes: 2, Failures: 1 } });
+            expect(sent(0)[':DeathSaves']).to.deep.equal({ Successes: 2, Failures: 1 });
+            await patch({ HitPoints: { Current: 0 } });
+            expect(sent(1)).to.not.have.property(':DeathSaves');
+            await patch({ HitPoints: { Current: 4 } });
+            expect(sent(2)[':DeathSaves']).to.deep.equal({ Successes: 0, Failures: 0 });
+            expect((await patch({ DeathSaves: { Successes: 4 } })).statusCode).to.equal(400);
+        });
+
         it('updates only the provided fields, including nested ones', async () => {
             ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria', HitPoints: { Current: 5, Max: 18, Temporary: 0 } } });
 
@@ -481,7 +495,7 @@ describe('Characters API', function () {
 
             const input = ddbMock.commandCalls(UpdateCommand)[0].args[0].input;
             expect(input.Key).to.deep.equal({ PK: `USER#${OWNER}`, SK: 'CHARACTER#abc' });
-            expect(input.UpdateExpression).to.equal('SET #UpdatedAt = :UpdatedAt, #HitPoints.#Current = :HitPoints_Current, #Notes = :Notes');
+            expect(input.UpdateExpression).to.equal('SET #UpdatedAt = :UpdatedAt, #HitPoints.#Current = :HitPoints_Current, #Notes = :Notes, #DeathSaves = :DeathSaves');
             expect(input.ConditionExpression).to.equal('attribute_exists(PK)');
             expect(input.ExpressionAttributeValues).to.include({ ':HitPoints_Current': 5, ':Notes': 'Blessée' });
         });

@@ -92,6 +92,37 @@
       </div>
     </dl>
 
+      <!-- Jets de sauvegarde contre la mort : seulement à 0 PV. Toucher une case la coche jusqu'à elle, ou la décoche -->
+      <section
+        v-if="character.HitPoints.Current === 0"
+        class="rounded-lg border border-default p-3"
+      >
+        <h2 class="mb-2 text-center text-sm text-muted">
+          Jets de sauvegarde contre la mort
+        </h2>
+        <div
+          v-for="row in deathSaveRows"
+          :key="row.key"
+          class="flex items-center justify-between gap-3 py-1"
+          role="group"
+          :aria-label="row.label"
+        >
+          <span class="font-semibold">{{ row.label }}</span>
+          <div class="flex gap-3">
+            <button
+              v-for="index in 3"
+              :key="index"
+              type="button"
+              class="size-7 rounded-full border-2 transition-colors"
+              :class="index <= deathSaves[row.key] ? row.checked : 'border-accented'"
+              :aria-pressed="index <= deathSaves[row.key]"
+              :aria-label="`${row.label} ${index}`"
+              @click="toggleDeathSave(row.key, index)"
+            />
+          </div>
+        </div>
+      </section>
+
       <USelect
         v-model="section"
         :items="sections"
@@ -792,6 +823,26 @@ async function toggleSlot(level: number, index: number) {
     await api.update(id, { SpellSlotsUsed: next })
   } catch {
     character.value = { ...character.value, SpellSlotsUsed: previous }
+    toast.add({ title: 'Enregistrement impossible', color: 'error', icon: 'i-lucide-triangle-alert' })
+  }
+}
+
+const deathSaveRows = [
+  { key: 'Successes', label: 'Succès', checked: 'border-success bg-success' },
+  { key: 'Failures', label: 'Échecs', checked: 'border-error bg-error' }
+] as const
+const deathSaves = computed(() => character.value?.DeathSaves ?? { Successes: 0, Failures: 0 })
+
+// Même principe que les emplacements de sorts : mise à jour immédiate, annulée si l'enregistrement échoue
+async function toggleDeathSave(key: 'Successes' | 'Failures', index: number) {
+  if (!character.value) return
+  const previous = deathSaves.value
+  const next = { ...previous, [key]: index <= previous[key] ? index - 1 : index }
+  character.value = { ...character.value, DeathSaves: next }
+  try {
+    await api.update(id, { DeathSaves: next })
+  } catch {
+    character.value = { ...character.value, DeathSaves: previous }
     toast.add({ title: 'Enregistrement impossible', color: 'error', icon: 'i-lucide-triangle-alert' })
   }
 }
