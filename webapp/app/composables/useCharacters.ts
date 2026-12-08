@@ -151,10 +151,21 @@ export function useCharactersApi() {
   const base = `${useRuntimeConfig().public.apiBase}/api/v1/characters`
   const options = useApiFetchOptions()
 
+  const create = (body: Record<string, unknown>) => $fetch<Character>(base, { ...options, method: 'POST', body })
+
   return {
     base,
     options,
-    create: (body: Record<string, unknown>) => $fetch<Character>(base, { ...options, method: 'POST', body }),
+    create,
+    // Copie tout le personnage sauf son identifiant. Les valeurs calculées et les dates sont aussi retirées :
+    // l'API les recalcule, et refuse les champs inconnus à la création.
+    duplicate: async (id: string) => {
+      const {
+        id: _id, _self, Level, ProficiencyBonus, SavingThrows, Spellcasting, Skills, CreatedAt, UpdatedAt,
+        ...data
+      } = await $fetch<Character & Record<string, unknown>>(`${base}/${id}`, options)
+      return create(data)
+    },
     update: (id: string, body: Record<string, unknown>) => $fetch<Character>(`${base}/${id}`, { ...options, method: 'PATCH', body }),
     remove: (id: string) => $fetch(`${base}/${id}`, { ...options, method: 'DELETE' })
   }

@@ -20,7 +20,7 @@
       :description="error.message"
     />
     <div
-      v-else-if="status === 'pending'"
+      v-else-if="status === 'pending' && !data"
       class="flex items-center justify-center gap-3 rounded-lg border border-default py-16 text-muted"
     >
       <UIcon
@@ -35,17 +35,25 @@
     >
       Aucun personnage pour l'instant.
     </div>
+    <UAlert
+      v-if="duplicateError"
+      color="error"
+      variant="subtle"
+      class="mb-3"
+      :description="duplicateError"
+    />
     <ul
-      v-else
+      v-if="!error && data?.characters.length"
       class="space-y-3"
     >
       <li
         v-for="character in data.characters"
         :key="character.id"
+        class="flex items-center gap-2"
       >
         <NuxtLink
           :to="`/personnages/${character.id}`"
-          class="flex items-center justify-between gap-4 rounded-lg border border-default p-4 transition-colors hover:bg-elevated"
+          class="flex min-w-0 flex-1 items-center justify-between gap-4 rounded-lg border border-default p-4 transition-colors hover:bg-elevated"
         >
           <div class="min-w-0">
             <p class="truncate font-semibold">
@@ -63,6 +71,16 @@
             {{ character.HitPoints?.Current ?? 0 }}/{{ character.HitPoints?.Max ?? 0 }}
           </div>
         </NuxtLink>
+        <UButton
+          icon="i-lucide-copy"
+          color="neutral"
+          variant="ghost"
+          :aria-label="`Dupliquer ${character.Name}`"
+          title="Dupliquer"
+          :loading="duplicatingId === character.id"
+          :disabled="!!duplicatingId"
+          @click="duplicate(character.id)"
+        />
       </li>
     </ul>
 
@@ -143,7 +161,7 @@
 
 <script setup lang="ts">
 const api = useCharactersApi()
-const { data, status, error } = useLazyFetch<{ count: number, characters: CharacterSummary[] }>(api.base, {
+const { data, status, error, refresh } = useLazyFetch<{ count: number, characters: CharacterSummary[] }>(api.base, {
   ...api.options,
   key: 'characters'
 })
@@ -175,6 +193,22 @@ async function submit() {
     createError.value = (e as { data?: { details?: string[] } }).data?.details?.join(' ') ?? 'Création impossible, réessayez.'
   } finally {
     saving.value = false
+  }
+}
+
+const duplicatingId = ref('')
+const duplicateError = ref('')
+
+async function duplicate(id: string) {
+  duplicatingId.value = id
+  duplicateError.value = ''
+  try {
+    await api.duplicate(id)
+    await refresh()
+  } catch (e) {
+    duplicateError.value = (e as { data?: { details?: string[] } }).data?.details?.join(' ') ?? 'Duplication impossible, réessayez.'
+  } finally {
+    duplicatingId.value = ''
   }
 }
 
