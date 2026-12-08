@@ -156,39 +156,6 @@
       </UCard>
 
       <UCard>
-        <UFormField
-          label="Pièces d'or"
-          description="Deux décimales au maximum."
-        >
-          <UInputNumber
-            v-model="form.Gold"
-            :min="0"
-            :max="999999999.99"
-            :step="0.01"
-            :format-options="{ minimumFractionDigits: 2, maximumFractionDigits: 2 }"
-          />
-        </UFormField>
-      </UCard>
-
-      <UCard>
-        <UFormField
-          label="Sorts"
-          :description="`${form.Spells.length} sort(s) sélectionné(s)`"
-        >
-          <USelectMenu
-            v-model="form.Spells"
-            :items="spellList?.spells ?? []"
-            value-key="id"
-            label-key="Name"
-            multiple
-            :loading="spellsStatus === 'pending'"
-            placeholder="Rechercher un sort..."
-            class="w-full"
-          />
-        </UFormField>
-      </UCard>
-
-      <UCard>
         <UFormField label="Notes">
           <UTextarea
             v-model="form.Notes"
@@ -265,8 +232,6 @@ watch(data, (character) => {
   if (character) {
     form.value = {
       ...structuredClone(toRaw(character)),
-      Gold: character.Gold ?? 0,
-      Spells: character.Spells ?? [],
       SkillProficiencies: character.SkillProficiencies ?? [],
       SkillExpertise: character.SkillExpertise ?? []
     }
@@ -280,8 +245,6 @@ const speciesItems = computed(() => {
     ? [current, ...characterSpecies]
     : [...characterSpecies]
 })
-
-const { data: spellList, status: spellsStatus } = useSpellList()
 
 // L'expertise implique la maîtrise : la cocher coche la maîtrise ; décocher la maîtrise retire l'expertise
 const isProficient = (key: string) =>
@@ -311,13 +274,11 @@ async function save() {
   if (!form.value) return
   saving.value = true
   saveError.value = ''
-  const { Name, Classes, Species, Background, ArmorClass, Abilities, HitPoints, Notes, Gold, Spells, SkillProficiencies, SkillExpertise } = form.value
+  const { Name, Classes, Species, Background, ArmorClass, Abilities, HitPoints, Notes, SkillProficiencies, SkillExpertise } = form.value
   try {
     const updated = await api.update(id, {
       Name, Classes: Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })), Species: Species ?? '', Background, ArmorClass, Abilities, HitPoints, Notes,
-      // Arrondi au centième : évite les erreurs de flottants du champ numérique
-      Gold: Math.round((Gold ?? 0) * 100) / 100,
-      Spells, SkillProficiencies, SkillExpertise
+      SkillProficiencies, SkillExpertise
     })
     data.value = updated
     // La liste doit être rechargée pour refléter les modifications

@@ -231,6 +231,16 @@
             </div>
           </dl>
         </div>
+        <UButton
+          icon="i-lucide-book-open-check"
+          color="neutral"
+          variant="outline"
+          block
+          class="mt-4"
+          @click="openSpellPicker"
+        >
+          Préparer les sorts
+        </UButton>
         <UAlert
           v-if="spellsError"
           color="error"
@@ -243,7 +253,7 @@
           v-else-if="!character.Spells?.length"
           class="mt-4 rounded-lg border border-dashed border-default py-10 text-center text-muted"
         >
-          Aucun sort. Ajoutez-en depuis la modification du personnage.
+          Aucun sort préparé.
         </p>
         <div
           v-else-if="spellsStatus === 'pending'"
@@ -265,7 +275,7 @@
           >
             <div class="mb-1 flex items-center justify-between gap-3">
               <h3 class="text-sm font-semibold uppercase tracking-wider text-muted">
-                {{ group.level === 0 ? 'Tours de magie' : `Niveau ${group.level}` }}
+                {{ spellLevelLabel(group.level) }}
               </h3>
               <!-- Emplacements : une case pleine = disponible, vide = dépensé. Toucher une case la bascule -->
               <div
@@ -290,10 +300,15 @@
               <li
                 v-for="spell in group.spells"
                 :key="spell.id"
-                class="flex items-center justify-between gap-3 px-3 py-2"
               >
-                <span class="min-w-0 truncate">{{ spell.Name }}</span>
-                <span class="shrink-0 text-sm text-muted">{{ spell.School }}</span>
+                <button
+                  type="button"
+                  class="flex w-full items-center justify-between gap-3 px-3 py-2 text-left transition-colors hover:bg-elevated"
+                  @click="openSpellDetail(spell)"
+                >
+                  <span class="min-w-0 truncate">{{ spell.Name }}</span>
+                  <span class="shrink-0 text-sm text-muted">{{ spell.School }}</span>
+                </button>
               </li>
             </ul>
           </section>
@@ -333,6 +348,36 @@
         </p>
       </UCard>
     </div>
+
+    <!-- Détail d'un sort : même fiche que dans le compendium -->
+    <UModal
+      v-model:open="spellDetailOpen"
+      :title="detailedSpell?.Name ?? 'Sort'"
+    >
+      <template #content>
+        <ResourceDetail
+          v-if="detailedSpell"
+          :key="detailedSpell.id"
+          :resource="spellResource"
+          :id="detailedSpell.id"
+          :summary-name="detailedSpell.Name"
+          class="overflow-y-auto"
+          @close="spellDetailOpen = false"
+        />
+      </template>
+    </UModal>
+
+    <SpellPicker
+      v-if="character"
+      v-model:open="spellPickerOpen"
+      :spells="spellList?.spells ?? []"
+      :prepared="character.Spells ?? []"
+      :character-classes="character.Classes"
+      :loading="spellsStatus === 'pending'"
+      :saving="savingSpells"
+      :save-error="spellPickerError"
+      @save="saveSpells"
+    />
 
     <UModal
       v-model:open="rollOpen"
@@ -538,6 +583,39 @@ const spellGroups = computed(() => {
   }
   return groups
 })
+
+// Détail d'un sort préparé (popup)
+const spellResource = resourceTypes.find(type => type.slug === 'spells')!
+const spellDetailOpen = ref(false)
+const detailedSpell = ref<SpellSummary>()
+
+function openSpellDetail(spell: SpellSummary) {
+  detailedSpell.value = spell
+  spellDetailOpen.value = true
+}
+
+// Sélection des sorts préparés (popup)
+const spellPickerOpen = ref(false)
+const savingSpells = ref(false)
+const spellPickerError = ref('')
+
+function openSpellPicker() {
+  spellPickerError.value = ''
+  spellPickerOpen.value = true
+}
+
+async function saveSpells(ids: string[]) {
+  savingSpells.value = true
+  spellPickerError.value = ''
+  try {
+    character.value = await api.update(id, { Spells: ids })
+    spellPickerOpen.value = false
+  } catch {
+    spellPickerError.value = 'Enregistrement impossible, réessayez.'
+  } finally {
+    savingSpells.value = false
+  }
+}
 
 // Compétences regroupées par caractéristique (dans l'ordre de la feuille), puis par ordre alphabétique français.
 // Les caractéristiques sans compétence (Constitution) n'ont pas de groupe.

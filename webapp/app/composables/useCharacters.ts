@@ -119,7 +119,10 @@ export interface SpellSummary {
   Name: string
   Level: number
   School: string
+  Classes: string[]
 }
+
+export const spellLevelLabel = (level: number) => (level === 0 ? 'Tours de magie' : `Niveau ${level}`)
 
 // Liste des sorts du compendium (même clé et même requête que la page du compendium : cache partagé)
 export function useSpellList() {
