@@ -606,30 +606,7 @@
     >
       <template #body>
         <div class="space-y-4">
-          <UInputNumber
-            v-if="diceMode === 'manual'"
-            v-model="rollValue"
-            :min="1"
-            :max="20"
-            placeholder="Jet de d20"
-            aria-label="Résultat du d20"
-            class="w-full"
-          />
-          <UButton
-            v-else
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-dices"
-            block
-            @click="rollValue = rollD20()"
-          >
-            Relancer
-          </UButton>
-          <D20
-            v-if="rollValue"
-            :value="rollValue"
-            class="mx-auto size-24"
-          />
+          <D20Roller :dice="dice" />
           <div
             v-if="roll && rollValue"
             class="space-y-3"
@@ -1096,15 +1073,14 @@ const combatStats = computed(() => {
 })
 
 // Jets : on saisit le résultat du d20 (1 à 20) et la modale affiche le total avec chaque bonus applicable
-const { diceMode } = useDiceMode()
 const rollOpen = ref(false)
 const roll = ref<{ title: string, lines: { label: string, bonus: number }[] }>()
-const rollValue = ref<number>()
+const dice = useD20Roll()
+const rollValue = computed(() => dice.value)
 
 function openRoll(title: string, lines: { label: string, bonus: number }[]) {
   roll.value = { title, lines }
-  // Mode application : le d20 est tiré tout de suite, sans rien demander au joueur
-  rollValue.value = diceMode.value === 'app' ? rollD20() : undefined
+  dice.start()
   rollOpen.value = true
 }
 

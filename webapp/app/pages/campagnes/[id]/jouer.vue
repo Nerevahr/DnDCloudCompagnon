@@ -89,30 +89,7 @@
     >
       <template #body>
         <div class="space-y-4">
-          <UInputNumber
-            v-if="diceMode === 'manual'"
-            v-model="rollValue"
-            :min="1"
-            :max="20"
-            placeholder="Jet de d20"
-            aria-label="Résultat du d20"
-            class="w-full"
-          />
-          <UButton
-            v-else
-            color="neutral"
-            variant="outline"
-            icon="i-lucide-dices"
-            block
-            @click="rollValue = rollD20()"
-          >
-            Relancer
-          </UButton>
-          <D20
-            v-if="rollValue"
-            :value="rollValue"
-            class="mx-auto size-24"
-          />
+          <D20Roller :dice="dice" />
           <div
             v-if="rollValue"
             class="space-y-1 text-center"
@@ -166,9 +143,9 @@ const { connected } = useCampaignSocket(id, (message) => {
 useFallbackPolling(refresh, () => !connected.value)
 
 // Initiative : d20 + modificateur de Dextérité, avec le même système de jet que la fiche de personnage
-const { diceMode } = useDiceMode()
 const rollOpen = ref(false)
-const rollValue = ref<number>()
+const dice = useD20Roll()
+const rollValue = computed(() => dice.value)
 const sending = ref(false)
 const sendError = ref('')
 
@@ -176,8 +153,7 @@ const bonus = computed(() => combat.value?.InitiativeBonus ?? 0)
 const total = computed(() => (rollValue.value ?? 0) + bonus.value)
 
 function openRoll() {
-  // Mode application : le d20 est tiré tout de suite, sans rien demander au joueur
-  rollValue.value = diceMode.value === 'app' ? rollD20() : undefined
+  dice.start()
   sendError.value = ''
   rollOpen.value = true
 }
