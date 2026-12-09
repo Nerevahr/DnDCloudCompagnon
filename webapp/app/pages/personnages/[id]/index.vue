@@ -877,7 +877,8 @@ const weapons = computed(() => {
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 })
 
-// Sorts mineurs offensifs préparés : la liste du compendium ne donne pas leurs dégâts, on charge donc leur détail
+// Sorts mineurs préparés : la liste du compendium ne donne pas leurs dégâts, on charge donc leur détail
+// (seuls ceux qui infligent des dégâts sont affichés)
 interface SpellDetail {
   id: string
   Name: string
@@ -890,19 +891,19 @@ interface SpellDetail {
   AlternateDamageAmount: string
 }
 
-const offensiveCantripIds = computed(() => {
+const cantripIds = computed(() => {
   const owned = new Set(character.value?.Spells ?? [])
   return (spellList.value?.spells ?? [])
-    .filter(spell => spell.Level === 0 && spell.Tags?.includes('damage') && owned.has(spell.id))
+    .filter(spell => spell.Level === 0 && owned.has(spell.id))
     .map(spell => spell.id)
 })
 
 const { data: cantripDetails } = useAsyncData(
   `character-cantrips-${id}`,
-  () => Promise.all(offensiveCantripIds.value.map(spellId =>
+  () => Promise.all(cantripIds.value.map(spellId =>
     $fetch<SpellDetail>(`${useRuntimeConfig().public.apiBase}/api/v1/spells/${spellId}`, api.options)
   )),
-  { watch: [offensiveCantripIds], default: () => [] }
+  { watch: [cantripIds], default: () => [] }
 )
 
 // Les sorts mineurs gagnent un dé de dégâts aux niveaux 5, 11 et 17 (ou un rayon de plus pour Décharge occulte)
