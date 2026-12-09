@@ -22,6 +22,9 @@ const toCharacter = ({ PK, SK, ...character }: Record<string, unknown>) => ({
     })
 });
 
+// Plafond de personnages par utilisateur, pour limiter la taille de la base
+export const MAX_CHARACTERS_PER_USER = 10;
+
 const isConditionalCheckFailed = (error: unknown) => (error as Error)?.name === "ConditionalCheckFailedException";
 
 // Liste les personnages d'un utilisateur. Seules les informations de résumé sont remontées pour garder
@@ -54,6 +57,26 @@ export const listCharacters = async (ownerId: string) => {
     } while (lastKey);
 
     return { count: items.length, characters: items.map(toCharacter) };
+};
+
+// Nombre de personnages d'un utilisateur (requête COUNT : aucun item n'est transféré)
+export const countCharacters = async (ownerId: string) => {
+    let total = 0;
+    let lastKey: Record<string, unknown> | undefined;
+
+    do {
+        const data = await docClient.send(new QueryCommand({
+            TableName: tableName,
+            Select: "COUNT",
+            KeyConditionExpression: "PK = :pk AND begins_with(SK, :prefix)",
+            ExpressionAttributeValues: { ":pk": `${USER_PREFIX}${ownerId}`, ":prefix": CHARACTER_PREFIX },
+            ExclusiveStartKey: lastKey
+        }));
+        total += data.Count ?? 0;
+        lastKey = data.LastEvaluatedKey;
+    } while (lastKey);
+
+    return total;
 };
 
 export const getCharacter = async (ownerId: string, id: string) => {

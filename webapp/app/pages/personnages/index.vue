@@ -6,11 +6,20 @@
       </h1>
       <UButton
         icon="i-lucide-plus"
+        :disabled="limitReached"
         @click="openCreate"
       >
         Nouveau
       </UButton>
     </div>
+
+    <UAlert
+      v-if="limitReached"
+      color="warning"
+      variant="subtle"
+      class="mb-3"
+      :description="`Limite de ${maxCharacters} personnages atteinte : supprimez un personnage pour en créer ou en dupliquer un autre.`"
+    />
 
     <UAlert
       v-if="error"
@@ -42,6 +51,14 @@
       class="mb-3"
       :description="duplicateError"
     />
+    <p
+      v-if="!error && data"
+      class="mb-2 text-right text-sm tabular-nums"
+      :class="limitReached ? 'font-semibold text-warning' : 'text-muted'"
+      title="Nombre de personnages / limite par compte"
+    >
+      {{ data.count }}/{{ maxCharacters }}
+    </p>
     <ul
       v-if="!error && data?.characters.length"
       class="space-y-3"
@@ -78,7 +95,7 @@
           :aria-label="`Dupliquer ${character.Name}`"
           title="Dupliquer"
           :loading="duplicatingId === character.id"
-          :disabled="!!duplicatingId"
+          :disabled="!!duplicatingId || limitReached"
           @click="duplicate(character.id)"
         />
       </li>
@@ -166,6 +183,14 @@ const { data, status, error, refresh } = useLazyFetch<{ count: number, character
   key: 'characters'
 })
 
+const limitReached = computed(() => (data.value?.count ?? 0) >= maxCharacters)
+
+// L'API détaille les erreurs de validation (details) ou donne un message unique (error, ex: limite atteinte)
+const apiMessage = (e: unknown, fallback: string) => {
+  const body = (e as { data?: { details?: string[], error?: string } }).data
+  return body?.details?.join(' ') ?? body?.error ?? fallback
+}
+
 const creating = ref(false)
 const saving = ref(false)
 const createError = ref('')
@@ -190,7 +215,7 @@ async function submit() {
     const character = await api.create({ ...form, Classes: form.Classes.map(({ Name, Subclass, Level }) => ({ Name: Name.trim(), Subclass: Subclass.trim(), Level })) })
     await navigateTo(`/personnages/${character.id}`)
   } catch (e) {
-    createError.value = (e as { data?: { details?: string[] } }).data?.details?.join(' ') ?? 'Création impossible, réessayez.'
+    createError.value = apiMessage(e, 'Création impossible, réessayez.')
   } finally {
     saving.value = false
   }
@@ -206,7 +231,7 @@ async function duplicate(id: string) {
     await api.duplicate(id)
     await refresh()
   } catch (e) {
-    duplicateError.value = (e as { data?: { details?: string[] } }).data?.details?.join(' ') ?? 'Duplication impossible, réessayez.'
+    duplicateError.value = apiMessage(e, 'Duplication impossible, réessayez.')
   } finally {
     duplicatingId.value = ''
   }

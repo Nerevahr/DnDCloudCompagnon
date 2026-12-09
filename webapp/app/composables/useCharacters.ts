@@ -13,6 +13,9 @@ export const characterClasses = [
 // Niveau d'aventurier maximal (somme des niveaux de toutes les classes)
 export const maxAdventurerLevel = 20
 
+// Nombre maximal de personnages par utilisateur (même plafond que l'API)
+export const maxCharacters = 10
+
 // Une classe du personnage : elle porte son propre niveau et sa sous-classe
 export interface CharacterClass {
   Name: string

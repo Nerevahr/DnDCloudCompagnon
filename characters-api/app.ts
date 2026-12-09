@@ -7,10 +7,11 @@ import {
     unauthorizedResponse,
     notFoundResponse,
     errorResponse,
+    forbiddenResponse,
     getUserId
 } from "@dndcloud/core";
 import { computeArmorClass } from "./lib/armorClass";
-import { createCharacter, deleteCharacter, getCharacter, listCharacters, updateCharacter } from "./lib/characterRepository";
+import { MAX_CHARACTERS_PER_USER, countCharacters, createCharacter, deleteCharacter, getCharacter, listCharacters, updateCharacter } from "./lib/characterRepository";
 import { buildCharacterSelfLink } from "./lib/links";
 import { proficiencyBonus } from "./lib/proficiency";
 import { computeSavingThrows } from "./lib/savingThrows";
@@ -113,6 +114,10 @@ const create = async (event: Event, ownerId: string): Promise<Result> => {
     }
 
     try {
+        if (await countCharacters(ownerId) >= MAX_CHARACTERS_PER_USER) {
+            return forbiddenResponse(`Limite de ${MAX_CHARACTERS_PER_USER} personnages atteinte : supprimez un personnage avant d'en créer un autre`);
+        }
+
         const character = await createCharacter(ownerId, validation.value);
         const body = await present(event, character);
 

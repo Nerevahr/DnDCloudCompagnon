@@ -92,17 +92,25 @@ export const resourceTypes: ResourceType[] = [
     sort: 'name',
     columns: [
       { key: 'Name', label: 'Nom' },
-      { key: 'WeaponType', label: 'Type d\'arme' },
       { key: 'DamageDice', label: 'Dégâts' },
-      { key: 'DamageType', label: 'Type de dégâts' }
+      { key: 'DamageType', label: 'Type de dégâts' },
+      { key: 'WeaponMastery', label: 'Botte d\'arme', hideOnMobile: true }
+    ],
+    sections: [
+      { label: 'Armes courantes de corps à corps', match: row => row.WeaponType === 'Arme courante de corps à corps' },
+      { label: 'Armes courantes à distance', match: row => row.WeaponType === 'Arme courante à distance' },
+      { label: 'Armes de guerre de corps à corps', match: row => row.WeaponType === 'Arme de guerre de corps à corps' },
+      { label: 'Armes de guerre à distance', match: row => row.WeaponType === 'Arme de guerre à distance' }
     ],
     detailFields: [
       { key: 'Type', label: 'Type' },
       { key: 'WeaponType', label: 'Type d\'arme' },
       { key: 'DamageDice', label: 'Dégâts' },
       { key: 'DamageType', label: 'Type de dégâts' },
-      { key: 'ArmorCategory', label: 'Catégorie d\'armure' },
-      { key: 'BaseArmorClass', label: 'CA' }
+      { key: 'WeaponProperties', label: 'Propriétés' },
+      { key: 'WeaponMastery', label: 'Botte d\'arme' },
+      { key: 'Weight', label: 'Poids (kg)' },
+      { key: 'Cost', label: 'Prix (po)' }
     ]
   },
   {

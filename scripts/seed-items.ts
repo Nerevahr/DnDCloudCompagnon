@@ -18,6 +18,9 @@ interface Item {
     stealthDisadvantage?: boolean;
     maxDexterityBonus?: number;
     armorClassBonus?: number;
+    // Propres aux armes : propriétés (ex: "Finesse", "Lancer (portée 6/18)") et botte d'arme
+    weaponProperties?: string[];
+    weaponMastery?: string;
     weight?: number;
     cost?: number;
     donTime?: string;
@@ -39,6 +42,8 @@ interface ItemRecord {
     StealthDisadvantage?: boolean;
     MaxDexterityBonus?: number;
     ArmorClassBonus?: number;
+    WeaponProperties?: string[];
+    WeaponMastery?: string;
     Weight?: number;
     Cost?: number;
     DonTime?: string;
@@ -94,6 +99,8 @@ function toItem(item: Item): ItemRecord {
     if (item.stealthDisadvantage != null) record.StealthDisadvantage = item.stealthDisadvantage;
     if (item.maxDexterityBonus != null) record.MaxDexterityBonus = item.maxDexterityBonus;
     if (item.armorClassBonus != null) record.ArmorClassBonus = item.armorClassBonus;
+    if (item.weaponProperties?.length) record.WeaponProperties = item.weaponProperties;
+    if (item.weaponMastery) record.WeaponMastery = item.weaponMastery;
     if (item.weight != null) record.Weight = item.weight;
     if (item.cost != null) record.Cost = item.cost;
     if (item.donTime != null) record.DonTime = item.donTime;

@@ -283,6 +283,29 @@ describe('Characters API', function () {
     });
 
     describe('POST /characters', () => {
+        beforeEach(() => {
+            ddbMock.on(QueryCommand).resolves({ Count: 0 });
+        });
+
+        it('refuses to create a character beyond the limit of 10', async () => {
+            ddbMock.on(QueryCommand).resolves({ Count: 10 });
+
+            const result = await lambdaHandler(buildEvent('POST', { body: { Name: 'Aria', Classes: [{ Name: 'Magicien', Level: 1 }] } }));
+
+            expect(result.statusCode).to.equal(403);
+            expect(ddbMock.commandCalls(PutCommand)).to.have.length(0);
+            expect(ddbMock.commandCalls(QueryCommand)[0].args[0].input.ExpressionAttributeValues).to.include({ ':pk': `USER#${OWNER}` });
+        });
+
+        it('allows the 10th character', async () => {
+            ddbMock.on(QueryCommand).resolves({ Count: 9 });
+            ddbMock.on(PutCommand).resolves({});
+
+            const result = await lambdaHandler(buildEvent('POST', { body: { Name: 'Aria', Classes: [{ Name: 'Magicien', Level: 1 }] } }));
+
+            expect(result.statusCode).to.equal(201);
+        });
+
         it('creates a character with defaults and returns 201 with a Location header', async () => {
             ddbMock.on(PutCommand).resolves({});
 

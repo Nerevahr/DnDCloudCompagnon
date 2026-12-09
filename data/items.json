@@ -7,7 +7,178 @@
     "damageDice": "1d6",
     "damageType": "Contondant",
     "armorCategory": null,
-    "baseArmorClass": null
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Polyvalente (1d8)"
+    ],
+    "weaponMastery": "Renversement",
+    "weight": 2,
+    "cost": 0.2
+  },
+  {
+    "name": "Dague",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d4",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Finesse",
+      "Lancer (portée 6/18)",
+      "Légère"
+    ],
+    "weaponMastery": "Coup double",
+    "weight": 0.5,
+    "cost": 2
+  },
+  {
+    "name": "Gourdin",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d4",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Légère"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 1,
+    "cost": 0.1
+  },
+  {
+    "name": "Hachette",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Lancer (portée 6/18)",
+      "Légère"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1,
+    "cost": 5
+  },
+  {
+    "name": "Javeline",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Lancer (portée 9/36)"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 1,
+    "cost": 0.5
+  },
+  {
+    "name": "Lance",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Lancer (portée 6/18)",
+      "Polyvalente (1d8)"
+    ],
+    "weaponMastery": "Sape",
+    "weight": 1.5,
+    "cost": 1
+  },
+  {
+    "name": "Marteau léger",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d4",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Lancer (portée 6/18)",
+      "Légère"
+    ],
+    "weaponMastery": "Coup double",
+    "weight": 1,
+    "cost": 2
+  },
+  {
+    "name": "Masse d'armes",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [],
+    "weaponMastery": "Sape",
+    "weight": 2,
+    "cost": 5
+  },
+  {
+    "name": "Massue",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains"
+    ],
+    "weaponMastery": "Poussée",
+    "weight": 5,
+    "cost": 0.2
+  },
+  {
+    "name": "Serpe",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante de corps à corps",
+    "damageDice": "1d4",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Légère"
+    ],
+    "weaponMastery": "Coup double",
+    "weight": 1,
+    "cost": 1
+  },
+  {
+    "name": "Arbalète légère",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante à distance",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Deux mains",
+      "Munitions (portée 24/96 ; carreaux)"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 2.5,
+    "cost": 25
   },
   {
     "name": "Arc court",
@@ -17,7 +188,452 @@
     "damageDice": "1d6",
     "damageType": "Perforant",
     "armorCategory": null,
-    "baseArmorClass": null
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains",
+      "Munitions (portée 24/96 ; flèches)"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1,
+    "cost": 25
+  },
+  {
+    "name": "Fléchette",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante à distance",
+    "damageDice": "1d4",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Finesse",
+      "Lancer (portée 6/18)"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 0.125,
+    "cost": 0.05
+  },
+  {
+    "name": "Fronde",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme courante à distance",
+    "damageDice": "1d4",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Munitions (portée 9/36 ; billes)"
+    ],
+    "weaponMastery": "Ralentissement",
+    "cost": 0.1
+  },
+  {
+    "name": "Cimeterre",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Finesse",
+      "Légère"
+    ],
+    "weaponMastery": "Coup double",
+    "weight": 1.5,
+    "cost": 25
+  },
+  {
+    "name": "Coutille",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d10",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Allonge",
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Écorchure",
+    "weight": 3,
+    "cost": 20
+  },
+  {
+    "name": "Épée à deux mains",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "2d6",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Écorchure",
+    "weight": 3,
+    "cost": 50
+  },
+  {
+    "name": "Épée courte",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d6",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Finesse",
+      "Légère"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1,
+    "cost": 10
+  },
+  {
+    "name": "Épée longue",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Polyvalente (1d10)"
+    ],
+    "weaponMastery": "Sape",
+    "weight": 1.5,
+    "cost": 15
+  },
+  {
+    "name": "Fléau d'armes",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [],
+    "weaponMastery": "Sape",
+    "weight": 1,
+    "cost": 10
+  },
+  {
+    "name": "Fouet",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d4",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Allonge",
+      "Finesse"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 1.5,
+    "cost": 2
+  },
+  {
+    "name": "Hache à deux mains",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d12",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Enchaînement",
+    "weight": 3.5,
+    "cost": 30
+  },
+  {
+    "name": "Hache d'armes",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Polyvalente (1d10)"
+    ],
+    "weaponMastery": "Renversement",
+    "weight": 2,
+    "cost": 10
+  },
+  {
+    "name": "Hallebarde",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d10",
+    "damageType": "Tranchant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Allonge",
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Enchaînement",
+    "weight": 3,
+    "cost": 20
+  },
+  {
+    "name": "Lance d'arçon",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d10",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Allonge",
+      "Deux mains (sauf à cheval)",
+      "Lourde"
+    ],
+    "weaponMastery": "Renversement",
+    "weight": 3,
+    "cost": 10
+  },
+  {
+    "name": "Maillet d'armes",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "2d6",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Renversement",
+    "weight": 5,
+    "cost": 10
+  },
+  {
+    "name": "Marteau de guerre",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Contondant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Polyvalente (1d10)"
+    ],
+    "weaponMastery": "Poussée",
+    "weight": 2.5,
+    "cost": 15
+  },
+  {
+    "name": "Morgenstern",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [],
+    "weaponMastery": "Sape",
+    "weight": 2,
+    "cost": 15
+  },
+  {
+    "name": "Pic de guerre",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Polyvalente (1d10)"
+    ],
+    "weaponMastery": "Sape",
+    "weight": 1,
+    "cost": 5
+  },
+  {
+    "name": "Pique",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d10",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Allonge",
+      "Deux mains",
+      "Lourde"
+    ],
+    "weaponMastery": "Poussée",
+    "weight": 9,
+    "cost": 5
+  },
+  {
+    "name": "Rapière",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Finesse"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1,
+    "cost": 25
+  },
+  {
+    "name": "Trident",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre de corps à corps",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Lancer (portée 6/18)",
+      "Polyvalente (1d10)"
+    ],
+    "weaponMastery": "Renversement",
+    "weight": 2,
+    "cost": 5
+  },
+  {
+    "name": "Arbalète de poing",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1d6",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Légère",
+      "Munitions (portée 9/36 ; carreaux)"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1.5,
+    "cost": 75
+  },
+  {
+    "name": "Arbalète lourde",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1d10",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Deux mains",
+      "Lourde",
+      "Munitions (portée 30/120 ; carreaux)"
+    ],
+    "weaponMastery": "Poussée",
+    "weight": 9,
+    "cost": 50
+  },
+  {
+    "name": "Arc long",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1d8",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Deux mains",
+      "Lourde",
+      "Munitions (portée 45/180 ; flèches)"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 1,
+    "cost": 50
+  },
+  {
+    "name": "Mousquet",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1d12",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Deux mains",
+      "Munitions (portée 12/36 ; balles)"
+    ],
+    "weaponMastery": "Ralentissement",
+    "weight": 5,
+    "cost": 500
+  },
+  {
+    "name": "Pistolet",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1d10",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Munitions (portée 9/27 ; balles)"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 1.5,
+    "cost": 250
+  },
+  {
+    "name": "Sarbacane",
+    "itemDescription": "",
+    "type": "Arme",
+    "weaponType": "Arme de guerre à distance",
+    "damageDice": "1",
+    "damageType": "Perforant",
+    "armorCategory": null,
+    "baseArmorClass": null,
+    "weaponProperties": [
+      "Chargement",
+      "Munitions (portée 7,50/30 ; dards)"
+    ],
+    "weaponMastery": "Ouverture",
+    "weight": 0.5,
+    "cost": 10
   },
   {
     "name": "Chemise de maille",
