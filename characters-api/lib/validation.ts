@@ -6,6 +6,7 @@ export const ABILITIES = ["Strength", "Dexterity", "Constitution", "Intelligence
 export const SPELL_LEVELS = ["1", "2", "3", "4", "5", "6", "7", "8", "9"] as const;
 export const HIT_POINT_FIELDS = ["Current", "Max", "Temporary"] as const;
 export const DEATH_SAVE_FIELDS = ["Successes", "Failures"] as const;
+export const BOOLEAN_FIELDS = ["Concentration", "HeroicInspiration", "BonusHeroicInspiration"] as const;
 
 // Une ligne d'inventaire : un objet du compendium (slug) et le nombre d'exemplaires possédés
 export interface InventoryItem {
@@ -28,6 +29,10 @@ export interface CharacterData {
     HitPoints: Record<typeof HIT_POINT_FIELDS[number], number>;
     // Jets de sauvegarde contre la mort, toujours remplacés en entier ; remis à zéro quand les PV remontent
     DeathSaves: Record<typeof DEATH_SAVE_FIELDS[number], number>;
+    // États de jeu : concentration sur un sort, inspiration héroïque et inspiration héroïque bonus
+    Concentration: boolean;
+    HeroicInspiration: boolean;
+    BonusHeroicInspiration: boolean;
     ArmorClass: number;
     Notes: string;
     // Pièces d'or, avec au plus 2 décimales (les centièmes sont des pièces d'argent et de cuivre)
@@ -59,6 +64,9 @@ export const DEFAULT_CHARACTER: Omit<CharacterData, "Name" | "Classes"> = {
     Abilities: { Strength: 10, Dexterity: 10, Constitution: 10, Intelligence: 10, Wisdom: 10, Charisma: 10 },
     HitPoints: { Current: 0, Max: 0, Temporary: 0 },
     DeathSaves: { Successes: 0, Failures: 0 },
+    Concentration: false,
+    HeroicInspiration: false,
+    BonusHeroicInspiration: false,
     ArmorClass: 10,
     Notes: "",
     Gold: 0,
@@ -245,6 +253,12 @@ export const validatePatch = (body: unknown): ValidationResult<CharacterPatch> =
         } else if (key in INTEGER_FIELDS) {
             if (checkInteger(key, value, INTEGER_FIELDS[key as keyof typeof INTEGER_FIELDS], errors)) {
                 patch[key] = value;
+            }
+        } else if ((BOOLEAN_FIELDS as readonly string[]).includes(key)) {
+            if (typeof value === "boolean") {
+                patch[key] = value;
+            } else {
+                errors.push(`"${key}" doit être un booléen`);
             }
         } else if (key === "Classes") {
             const classes = validateClasses(value, errors);

@@ -485,6 +485,28 @@ describe('Characters API', function () {
             expect((await patch({ DeathSaves: { Successes: 4 } })).statusCode).to.equal(400);
         });
 
+        it('stores concentration and heroic inspirations as booleans', async () => {
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria' } });
+            const patch = (body: Record<string, unknown>) => lambdaHandler(buildEvent('PATCH', { id: 'abc', body }));
+
+            await patch({ Concentration: true, HeroicInspiration: false, BonusHeroicInspiration: true });
+            expect(ddbMock.commandCalls(UpdateCommand)[0].args[0].input.ExpressionAttributeValues).to.include({
+                ':Concentration': true, ':HeroicInspiration': false, ':BonusHeroicInspiration': true
+            });
+            expect((await patch({ Concentration: 'oui' })).statusCode).to.equal(400);
+        });
+
+        it('ends concentration when hit points drop to 0', async () => {
+            ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria' } });
+            const patch = (body: Record<string, unknown>) => lambdaHandler(buildEvent('PATCH', { id: 'abc', body }));
+            const sent = (call: number) => ddbMock.commandCalls(UpdateCommand)[call].args[0].input.ExpressionAttributeValues!;
+
+            await patch({ HitPoints: { Current: 0 } });
+            expect(sent(0)[':Concentration']).to.equal(false);
+            await patch({ HitPoints: { Current: 3 } });
+            expect(sent(1)).to.not.have.property(':Concentration');
+        });
+
         it('updates only the provided fields, including nested ones', async () => {
             ddbMock.on(UpdateCommand).resolves({ Attributes: { PK: `USER#${OWNER}`, SK: 'CHARACTER#abc', Name: 'Aria', HitPoints: { Current: 5, Max: 18, Temporary: 0 } } });
 

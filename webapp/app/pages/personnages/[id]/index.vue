@@ -92,6 +92,23 @@
       </div>
     </dl>
 
+      <!-- États de jeu : chaque bouton s'active ou se désactive d'un toucher -->
+      <div class="grid grid-cols-3 gap-3">
+        <UButton
+          v-for="flag in flags"
+          :key="flag.key"
+          :color="character[flag.key] ? 'primary' : 'neutral'"
+          :variant="character[flag.key] ? 'solid' : 'outline'"
+          :icon="flag.icon"
+          :aria-pressed="!!character[flag.key]"
+          :aria-label="flag.label"
+          :title="flag.label"
+          size="xl"
+          block
+          @click="toggleFlag(flag.key)"
+        />
+      </div>
+
       <!-- Jets de sauvegarde contre la mort : seulement à 0 PV. Toucher une case la coche jusqu'à elle, ou la décoche -->
       <section
         v-if="character.HitPoints.Current === 0"
@@ -823,6 +840,24 @@ async function toggleSlot(level: number, index: number) {
     await api.update(id, { SpellSlotsUsed: next })
   } catch {
     character.value = { ...character.value, SpellSlotsUsed: previous }
+    toast.add({ title: 'Enregistrement impossible', color: 'error', icon: 'i-lucide-triangle-alert' })
+  }
+}
+
+const flags = [
+  { key: 'Concentration', label: 'Concentration', icon: 'i-lucide-brain' },
+  { key: 'HeroicInspiration', label: 'Inspiration héroïque', icon: 'i-lucide-sparkles' },
+  { key: 'BonusHeroicInspiration', label: 'Inspiration bonus', icon: 'i-lucide-star' }
+] as const
+
+async function toggleFlag(key: typeof flags[number]['key']) {
+  if (!character.value) return
+  const previous = !!character.value[key]
+  character.value = { ...character.value, [key]: !previous }
+  try {
+    await api.update(id, { [key]: !previous })
+  } catch {
+    character.value = { ...character.value, [key]: previous }
     toast.add({ title: 'Enregistrement impossible', color: 'error', icon: 'i-lucide-triangle-alert' })
   }
 }

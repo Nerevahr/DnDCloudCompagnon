@@ -117,13 +117,15 @@
 const id = String(useRoute().params.id)
 const api = useCampaignsApi()
 
-const { data: campaign, error } = useFetch<Campaign>(`${api.base}/${id}`, { ...api.options, key: `campaign-${id}` })
+const { data: campaign, error, refresh: refreshCampaign } = useFetch<Campaign>(`${api.base}/${id}`, { ...api.options, key: `campaign-${id}` })
 const isGm = computed(() => campaign.value?.Role === 'GM')
 
 // Le MJ se connecte aussi à la partie : il voit les joueurs présents, et est prévenu quand un combat change
 const combatTick = ref(0)
 const { connected, present } = useCampaignSocket(id, (message) => {
   if (message.type === 'combat') combatTick.value++
+  // Un joueur a pu rejoindre la campagne ou changer de personnage depuis le chargement : on relit les membres
+  if (message.type === 'presence') void refreshCampaign()
 })
 const presentNames = computed(() => (campaign.value?.Members ?? [])
   .filter(member => member.Role === 'PLAYER' && present.value.includes(member.UserId))

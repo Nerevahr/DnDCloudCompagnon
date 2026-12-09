@@ -92,10 +92,13 @@ export const updateCharacter = async (ownerId: string, id: string, patch: Charac
         assignments.push(`${path.map((segment) => `#${segment}`).join(".")} = ${placeholder}`);
     };
 
-    // Un personnage qui récupère des PV repart avec des jets contre la mort vierges
+    // Un personnage qui récupère des PV repart avec des jets contre la mort vierges ;
+    // un personnage qui tombe à 0 PV perd sa concentration
     const changes: CharacterPatch = (patch.HitPoints?.Current ?? 0) > 0
         ? { ...patch, DeathSaves: { Successes: 0, Failures: 0 } }
-        : patch;
+        : patch.HitPoints?.Current === 0
+            ? { ...patch, Concentration: false }
+            : patch;
 
     for (const [field, value] of Object.entries(changes)) {
         if (field === "Classes") {
