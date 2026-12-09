@@ -253,6 +253,99 @@
         </section>
       </div>
 
+      <div
+        v-show="section === 'combat'"
+        class="mt-4 space-y-6"
+      >
+        <section>
+          <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">
+            Armes
+          </h2>
+          <p
+            v-if="!weapons.length"
+            class="rounded-lg border border-dashed border-default py-8 text-center text-muted"
+          >
+            Aucune arme dans l'inventaire.
+          </p>
+          <ul
+            v-else
+            class="divide-y divide-default rounded-lg border border-default"
+          >
+            <li
+              v-for="weapon in weapons"
+              :key="weapon.id"
+              class="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <div class="min-w-0">
+                <p class="truncate">
+                  {{ weapon.name }}
+                </p>
+                <p class="text-sm text-muted">
+                  {{ weapon.damage }} {{ weapon.damageType }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="shrink-0 rounded-lg border border-default px-3 py-1 text-center transition-colors hover:bg-elevated"
+                :aria-label="`Jet d'attaque ${weapon.name}`"
+                @click="openRoll(`${weapon.name} (${signed(weapon.attack)})`, [{ label: 'Attaque', bonus: weapon.attack }])"
+              >
+                <span class="block text-lg font-semibold tabular-nums">{{ signed(weapon.attack) }}</span>
+                <span class="block text-xs text-muted">{{ weapon.ability }}</span>
+              </button>
+            </li>
+          </ul>
+        </section>
+
+        <section>
+          <h2 class="mb-2 text-sm font-semibold uppercase tracking-wider text-muted">
+            Sorts mineurs offensifs
+          </h2>
+          <p
+            v-if="!attackCantrips.length"
+            class="rounded-lg border border-dashed border-default py-8 text-center text-muted"
+          >
+            Aucun sort mineur offensif préparé.
+          </p>
+          <ul
+            v-else
+            class="divide-y divide-default rounded-lg border border-default"
+          >
+            <li
+              v-for="cantrip in attackCantrips"
+              :key="cantrip.id"
+              class="flex items-center justify-between gap-3 px-3 py-2"
+            >
+              <div class="min-w-0">
+                <p class="truncate">
+                  {{ cantrip.name }}
+                </p>
+                <p class="text-sm text-muted">
+                  {{ cantrip.damage }} {{ cantrip.damageType }}
+                </p>
+              </div>
+              <button
+                v-if="cantrip.attack !== undefined"
+                type="button"
+                class="shrink-0 rounded-lg border border-default px-3 py-1 text-center transition-colors hover:bg-elevated"
+                :aria-label="`Jet d'attaque ${cantrip.name}`"
+                @click="openRoll(`${cantrip.name} (${signed(cantrip.attack)})`, [{ label: 'Attaque de sort', bonus: cantrip.attack }])"
+              >
+                <span class="block text-lg font-semibold tabular-nums">{{ signed(cantrip.attack) }}</span>
+                <span class="block text-xs text-muted">Attaque</span>
+              </button>
+              <div
+                v-else
+                class="shrink-0 rounded-lg border border-default px-3 py-1 text-center"
+              >
+                <span class="block text-lg font-semibold tabular-nums">DD {{ cantrip.saveDC }}</span>
+                <span class="block text-xs text-muted">Sauv. {{ cantrip.saveAbility }}</span>
+              </div>
+            </li>
+          </ul>
+        </section>
+      </div>
+
       <div v-show="section === 'spells'">
         <div
           v-for="block in spellcastingBlocks"
@@ -682,7 +775,7 @@ const toast = useToast()
 
 const { data: character, error } = useFetch<Character>(`${api.base}/${id}`, { ...api.options, key: `character-${id}` })
 
-// Sections de la fiche, choisies dans la liste déroulante. Combat, Aptitudes et Infos diverses
+// Sections de la fiche, choisies dans la liste déroulante. Aptitudes et Infos diverses
 // sont des emplacements vides, à remplir plus tard.
 const sections = [
   { label: 'Caractéristiques', value: 'abilities', icon: 'i-lucide-shield' },
@@ -751,6 +844,102 @@ const inventory = computed(() => {
   const known = new Map(itemList.value?.items.map(item => [item.id, item]))
   return (character.value?.Items ?? [])
     .map(({ Id, Quantity }) => ({ id: Id, name: known.get(Id)?.Name ?? Id, type: known.get(Id)?.Type, quantity: Quantity }))
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+})
+
+// Armes de l'inventaire. Bonus d'attaque : modificateur de FOR (corps à corps) ou de DEX (distance), le meilleur des deux
+// pour une arme à Finesse, plus le bonus de maîtrise (on suppose la maîtrise de l'arme). Les dégâts ajoutent le même modificateur.
+const weapons = computed(() => {
+  const scores = character.value?.Abilities
+  if (!scores) return []
+  const proficiency = character.value?.ProficiencyBonus ?? 0
+  const strength = abilityModifierValue(scores.Strength)
+  const dexterity = abilityModifierValue(scores.Dexterity)
+  const known = new Map(itemList.value?.items.map(item => [item.id, item]))
+  return (character.value?.Items ?? [])
+    .map(({ Id }) => known.get(Id))
+    .filter((item): item is ItemSummary => item?.Type === 'Arme')
+    .map((item) => {
+      const finesse = item.WeaponProperties?.some(property => property.startsWith('Finesse'))
+      const ranged = item.WeaponType?.includes('à distance')
+      const useDexterity = ranged || (finesse && dexterity > strength)
+      const modifier = useDexterity ? dexterity : strength
+      const dice = item.DamageDice ?? ''
+      return {
+        id: item.id,
+        name: item.Name,
+        ability: useDexterity ? 'DEX' : 'FOR',
+        attack: modifier + proficiency,
+        damage: modifier ? `${dice} ${modifier > 0 ? '+' : '−'} ${Math.abs(modifier)}` : dice,
+        damageType: item.DamageType ?? ''
+      }
+    })
+    .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
+})
+
+// Sorts mineurs offensifs préparés : la liste du compendium ne donne pas leurs dégâts, on charge donc leur détail
+interface SpellDetail {
+  id: string
+  Name: string
+  Classes: string[]
+  Description: string
+  MinorSpellImprovement: string
+  RequiresSavingThrow: boolean
+  SavingThrowStat: string
+  DamageAmount: string
+  AlternateDamageAmount: string
+}
+
+const offensiveCantripIds = computed(() => {
+  const owned = new Set(character.value?.Spells ?? [])
+  return (spellList.value?.spells ?? [])
+    .filter(spell => spell.Level === 0 && spell.Tags?.includes('damage') && owned.has(spell.id))
+    .map(spell => spell.id)
+})
+
+const { data: cantripDetails } = useAsyncData(
+  `character-cantrips-${id}`,
+  () => Promise.all(offensiveCantripIds.value.map(spellId =>
+    $fetch<SpellDetail>(`${useRuntimeConfig().public.apiBase}/api/v1/spells/${spellId}`, api.options)
+  )),
+  { watch: [offensiveCantripIds], default: () => [] }
+)
+
+// Les sorts mineurs gagnent un dé de dégâts aux niveaux 5, 11 et 17 (ou un rayon de plus pour Décharge occulte)
+const cantripDiceMultiplier = (level: number) => (level >= 17 ? 4 : level >= 11 ? 3 : level >= 5 ? 2 : 1)
+
+// Type de dégâts d'après la description (ex: « 1d8 dégâts radiants » → Radiant, « 1d6 dégâts d'acide » → Acide)
+function damageTypeOf(description: string) {
+  const match = /\d+d\d+ dégâts (du type de votre choix|(?:de |d')?(\p{L}+))/u.exec(description)
+  if (!match) return ''
+  if (!match[2]) return 'Au choix'
+  const type = match[2].replace(/(ants|iques)$/, s => s.slice(0, -1))
+  return type.charAt(0).toUpperCase() + type.slice(1)
+}
+
+const attackCantrips = computed(() => {
+  const spellcasting = character.value?.Spellcasting
+  if (!spellcasting) return []
+  const multiplier = cantripDiceMultiplier(character.value?.Level ?? 1)
+  return (cantripDetails.value ?? [])
+    .filter(spell => spell.DamageAmount)
+    .map((spell) => {
+      // Multiclassage : statistiques de la classe qui donne accès au sort
+      const stats = spellcasting.ByClass?.find(entry => spell.Classes.includes(entry.Class)) ?? spellcasting.ByClass?.[0] ?? spellcasting
+      const beams = /rayons/.test(spell.MinorSpellImprovement)
+      const scale = (dice: string) => (beams ? dice : dice.replace(/^(\d+)d/, (_, count) => `${Number(count) * multiplier}d`))
+      const damage = scale(spell.DamageAmount)
+      const alternate = spell.AlternateDamageAmount ? ` (ou ${scale(spell.AlternateDamageAmount)})` : ''
+      return {
+        id: spell.id,
+        name: spell.Name,
+        damage: `${damage}${alternate}${beams && multiplier > 1 ? ` × ${multiplier} rayons` : ''}`,
+        damageType: damageTypeOf(spell.Description),
+        attack: spell.RequiresSavingThrow ? undefined : stats.AttackBonus,
+        saveDC: stats.SaveDC,
+        saveAbility: abilities.find(ability => ability.label === spell.SavingThrowStat)?.short ?? spell.SavingThrowStat
+      }
+    })
     .sort((a, b) => a.name.localeCompare(b.name, 'fr'))
 })
 

@@ -148,6 +148,11 @@ export interface ItemSummary {
   id: string
   Name: string
   Type: string
+  // Propres aux armes
+  WeaponType?: string
+  DamageDice?: string
+  DamageType?: string
+  WeaponProperties?: string[]
 }
 
 // Liste des objets du compendium, triée par nom
@@ -165,6 +170,7 @@ export interface SpellSummary {
   Level: number
   School: string
   Classes: string[]
+  Tags?: string[]
 }
 
 export const spellLevelLabel = (level: number) => (level === 0 ? 'Tours de magie' : `Niveau ${level}`)
